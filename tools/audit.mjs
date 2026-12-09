@@ -28,12 +28,12 @@ for (let i = 1; i < data.st.length; i++){
       const d = Math.hypot(b[who][j].x - a[who][j].x, b[who][j].y - a[who][j].y);
       if (d > worst.d) worst = { j, d };
     }
-    rows.push({ f: i, t: +(i / 30).toFixed(3), who, joint: worst.j, d: +worst.d.toFixed(2),
+    rows.push({ f: i, t: +(i / data.cues.fps).toFixed(3), who, joint: worst.j, d: +worst.d.toFixed(2),
       hip: b[who].hip, mode: b[who].mode, len: b[who].len });
   }
 }
 const byVel = [...rows].sort((x, y) => y.d - x.d).slice(0, 25);
-console.log('== biggest per-frame joint moves (world units per 1/30 s) ==');
+console.log('== biggest per-frame joint moves (world units per delivery frame) ==');
 for (const r of byVel) console.log(`${r.t}s f${r.f} ${r.who} ${r.joint} ${r.d} mode=${r.mode} len=${r.len} hip=(${r.hip.x},${r.hip.y})`);
 
 // grounded = hip near normal stand height (~ -22 world) and feet on/above floor
@@ -59,7 +59,7 @@ for (let i = 1; i < data.st.length; i++){
     for (const j of ['footF', 'footB']){
       const dx = Math.abs(b[who][j].x - a[who][j].x);
       const dy = Math.abs(b[who][j].y - a[who][j].y);
-      if (dx > 1.2 && dy < 1.2) slip.push({ f: i, t: +(i / 30).toFixed(2), who, j, dx: +dx.toFixed(2) });
+      if (dx > 1.2 && dy < 1.2) slip.push({ f: i, t: +(i / data.cues.fps).toFixed(2), who, j, dx: +dx.toFixed(2) });
     }
   }
 }
@@ -71,8 +71,8 @@ const jet = [];
 for (let i = 1; i < data.st.length; i++){
   const a = data.st[i - 1], b = data.st[i];
   for (const who of ['blue', 'red']){
-    const v = Math.abs(b[who].hip.x - a[who].hip.x) * 30;
-    if (v > 260) jet.push({ t: +(i / 30).toFixed(2), who, v: Math.round(v), from: Math.round(a[who].hip.x), to: Math.round(b[who].hip.x) });
+    const v = Math.abs(b[who].hip.x - a[who].hip.x) * data.cues.fps;
+    if (v > 260) jet.push({ t: +(i / data.cues.fps).toFixed(2), who, v: Math.round(v), from: Math.round(a[who].hip.x), to: Math.round(b[who].hip.x) });
   }
 }
 console.log('count', jet.length, jet.slice(0, 20));
@@ -86,7 +86,7 @@ for (const s of data.st){
   if (up && !open) open = { t: +s.time.toFixed(2) };
   if (!up && open){ open.end = +s.time.toFixed(2); air.push(open); open = null; }
 }
-if (open) { open.end = 90; air.push(open); }
+if (open) { open.end = data.cues.duration; air.push(open); }
 console.log(air);
 
 console.log('\n== clashes ==');
@@ -94,7 +94,7 @@ for (const c of data.cues.clashes) console.log(`${c.time}s ${c.type} gap=${c.bla
 
 console.log('\n== identical consecutive frames (freeze detection) ==');
 const frozen = [];
-for (let i = 1; i < data.hashes.length; i++) if (data.hashes[i] === data.hashes[i - 1]) frozen.push(+(i / 30).toFixed(2));
+for (let i = 1; i < data.hashes.length; i++) if (data.hashes[i] === data.hashes[i - 1]) frozen.push(+(i / data.cues.fps).toFixed(2));
 console.log('count', frozen.length, frozen.slice(0, 40));
 
 await browser.close();

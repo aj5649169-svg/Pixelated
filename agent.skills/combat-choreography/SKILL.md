@@ -33,11 +33,11 @@ then sampled deterministically.
 7. **Weight.** Blue: low stance, two hands, long windups, bigger follow-through. Red: upright,
    one-hand, tight footwork, frequent direction changes. Both defend, both recover.
 8. **Beats breathe.** Insert 0.4–0.8 s stance/recovery beats between exchanges; do not fill
-   90 s with constant max-speed swinging.
+   the timeline with constant max-speed swinging.
 
 ## Checklist
 - No foot slides while planted; no floating hips.
-- Dodge clearance visible for at least 3 frames at 30 FPS.
+- Dodge clearance visible for at least 3 rendered frames.
 - Blades meet at clashes within a few pixels of the recorded contact point.
 - Nothing overlaps the body during a dodge, and camera keeps both fighters (or the attack)
   in frame.

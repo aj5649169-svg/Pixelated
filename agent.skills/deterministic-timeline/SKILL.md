@@ -1,6 +1,6 @@
 ---
 name: deterministic-timeline
-description: Build a frame-indexed, seeded, fully reproducible 90-second timeline with an event table and persistent destruction. Use when adding time-based state, randomness, damage, particles or export behaviour in pixel_duel.html.
+description: Build a frame-indexed, seeded, fully reproducible 22.5-second film with an event table and persistent destruction. Use when adding time-based state, randomness, damage, particles or export behaviour in pixel_duel.html.
 ---
 
 # deterministic-timeline
@@ -11,7 +11,9 @@ makes export and visual regression possible.
 
 ## Rules
 
-1. **Single truth: the frame index.** `t = frame / 30`. No `Date.now`, no accumulated
+1. **Single truth: the frame index.** The pose clock samples the authored cues at
+   `frame / 30`. The 120 FPS delivery clock assigns video and audio timestamps at
+   `frame / 120`. The five-second review cut uses 30 FPS delivery. No `Date.now`, no accumulated
    deltas, no `Math.random` in render code. Live playback may pick a frame from the audio
    clock; export always uses the index directly.
 2. **Seeded RNG.** `mulberry32` / xorshift seeded from `hash(id, salt)` of the event or
@@ -26,7 +28,7 @@ makes export and visual regression possible.
 5. **Analytic particles.** Position = `f(eventSeed, age)` with bounded count and lifetime.
    No particle integrator with per-frame accumulation.
 6. **Slow motion remaps sampling, not duration.** Local time warp stretches the sampled
-   interval; the global 90 s and the frame count never change. Hitstop is a 2–4 frame hold
+   interval; the global 22.5 s and the frame count never change. Hitstop is a 2–4 frame hold
    applied to the choreography clock. Map each event onto an integer presentation frame
    once. Evaluate contact through the renderer’s sampler and schedule the audio and
    short-lived sparks on presentation time so the hold cannot desynchronize the hit.
@@ -35,6 +37,6 @@ makes export and visual regression possible.
    test flake.
 
 ## Checklist
-- `getCueManifest()` reproduces the event table with unique ids inside 0–90 s.
+- `getCueManifest()` reproduces the event table with unique ids inside 0–22.5 s.
 - Craters, debris and broken pillars are still present at frame 2699.
 - No render path touches wall-clock time or an unseeded RNG.

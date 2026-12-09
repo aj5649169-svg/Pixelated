@@ -1,6 +1,6 @@
 # AGENTS.md — Pixel Duel
 
-This repository contains one deliverable: **`pixel_duel.html`**, a self-contained 90-second
+This repository contains one deliverable: **`pixel_duel.html`**, a self-contained 22.5-second
 cinematic pixel-art duel with procedural audio, plus a dev-only Playwright/FFmpeg export
 helper and CI. Read this file fully before any change.
 
@@ -8,10 +8,11 @@ helper and CI. Read this file fully before any change.
 
 - `pixel_duel.html` is the only runtime artifact. CSS and vanilla JS are embedded.
   No CDN, no external font, no image/audio asset, no framework, no network request at runtime.
-- 320×180 internal framebuffer, nearest-neighbour only, 30 FPS, exactly 2,700 frames
-  (0–2699), exactly 90.000 s. Frame time is `frameIndex / 30`.
-- Monochrome world (black / restricted grays), two identical-proportion stick fighters
-  differentiated **only** by electric-blue and red scarf and belt. Bloodless.
+- 320×180 internal framebuffer, nearest-neighbour only, 120 FPS, exactly 2,700 frames
+  (0–2699), exactly 22.500 s. Delivery time is `frameIndex / 120`. The existing pose
+  timeline samples at `frameIndex / 30`. The five-second review cut plays at 30 FPS.
+- Dusk palette, small stick fighters with matching proportions, readable warm and cool
+  silhouettes, and an oversized greatsword. Bloodless. The review cut uses monochrome scenery.
 - Deterministic rendering: every draw derives from the frame index, the seeded RNG and the
   event tables. No `Math.random`, `Date.now` or `requestAnimationFrame` inside rendering.
 - Audio is original Web Audio synthesis, 48 kHz stereo, pre-rendered once into an

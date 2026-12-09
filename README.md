@@ -1,11 +1,12 @@
-# Pixel Duel — 90-second pixel-art sword duel
+# Pixel Duel — 120 FPS pixel-art sword duel
 
 `pixel_duel.html` is one self-contained file: the film, the sound and the UI. All artwork and
 all audio are generated in code. It works offline, with no network, no CDN and no assets.
 
 - 320 × 180 internal framebuffer, chunky pixels, nearest-neighbour upscale
-- Exactly 90.000 s at 30 FPS = 2,700 frames (last frame starts at 89.9667 s)
-- The full film uses smaller fighters and wider spacing. The five-second cut keeps its review framing.
+- Exactly 22.500 s at 120 FPS = 2,700 original pose samples
+- The main cut has small silhouettes, an oversized greatsword and a layered dusk landscape.
+  The five-second review cut keeps its original framing and 30 FPS playback.
 - 48 kHz stereo soundtrack, synthesized deterministically when the page loads
 - Blue: heavy greatsword, giant blade and meteor power. Red: fast katana, dual blades and
   an energy sword. Both defend and recover; the fight ends with both still standing.
@@ -44,7 +45,7 @@ npm run render -- --out out/film.mp4    # custom path
 
 The exporter renders each frame through the page's own deterministic API, streams raw RGBA
 into FFmpeg (`scale=1920:1080:flags=neighbor`, H.264 CRF 17, AAC 192 kbps, `+faststart`) and
-then asserts the result with ffprobe: 1920×1080, 30/1 fps, 2,700 decoded frames, 90 s,
+then asserts the result with ffprobe: 1920×1080, 120/1 fps, 2,700 decoded frames, 22.5 s,
 48 kHz stereo audio that ends with the video.
 
 FFmpeg and ffprobe come from the pinned dev dependencies; set `FFMPEG_PATH` / `FFPROBE_PATH`
@@ -70,9 +71,9 @@ window.setExportMode(true);        // stop playback, hide all UI, no audio
 window.renderFrame(1200);          // render integer frame 0..2699 (throws RangeError outside)
 window.getFrameRGBA();             // Uint8ClampedArray, 320*180*4 bytes, top-left first
 window.getFrameCount();            // 2700
-window.getDuration();              // 90
-window.getFPS();                   // 30
-await window.renderAudioWav();     // Uint8Array: 16-bit PCM stereo WAV, 48 kHz, 90 s
+window.getDuration();              // 22.5
+window.getFPS();                   // 120
+await window.renderAudioWav();     // Uint8Array: 16-bit PCM stereo WAV, 48 kHz, 22.5 s
 window.getCueManifest();           // {duration, fps, frames, cues[], clashes[]}
 ```
 

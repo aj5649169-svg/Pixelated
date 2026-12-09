@@ -17,7 +17,7 @@ let FFPROBE = process.env.FFPROBE_PATH || 'ffprobe';
 try { FFMPEG = process.env.FFMPEG_PATH || require('@ffmpeg-installer/ffmpeg').path; } catch { /* fall back to PATH */ }
 try { FFPROBE = process.env.FFPROBE_PATH || require('@ffprobe-installer/ffprobe').path; } catch { /* fall back to PATH */ }
 
-const FPS = 30, W = 320, H = 180, FRAMES = 2700, SR = 48000;
+const FULL_FPS = 120, REVIEW_FPS = 30, W = 320, H = 180, FRAMES = 2700, SR = 48000;
 
 function parseArgs(argv) {
   const a = { out: 'pixel_duel.mp4', preview: false, qualityGate: false, start: 0, count: FRAMES, scale: '1920:1080', keepWav: false };
@@ -31,8 +31,8 @@ function parseArgs(argv) {
     else if (k === '--scale') a.scale = argv[++i];
     else if (k === '--keep-wav') a.keepWav = true;
   }
-  if (a.qualityGate) { a.start = 0; a.count = 5 * FPS; }
-  if (a.preview && a.count === FRAMES) { a.start = 0; a.count = 180; }
+  if (a.qualityGate) { a.start = 0; a.count = 5 * REVIEW_FPS; }
+  if (a.preview && a.count === FRAMES) { a.start = 0; a.count = 6 * FULL_FPS; }
   return a;
 }
 const args = parseArgs(process.argv.slice(2));
@@ -63,7 +63,8 @@ async function main() {
   const meta = await page.evaluate(() => ({
     frames: window.getFrameCount(), duration: window.getDuration(), fps: window.getFPS()
   }));
-  const sourceFrames = args.qualityGate ? 5 * FPS : FRAMES;
+  const FPS = args.qualityGate ? REVIEW_FPS : FULL_FPS;
+  const sourceFrames = args.qualityGate ? 5 * REVIEW_FPS : FRAMES;
   if (meta.frames !== sourceFrames || meta.duration !== sourceFrames / FPS || meta.fps !== FPS) {
     throw new Error('API metadata mismatch: ' + JSON.stringify(meta));
   }
@@ -100,7 +101,7 @@ async function main() {
     // truncates the audio. The video ends by stdin EOF, and -t bounds both streams exactly.
     '-c:v', 'libx264', '-preset', 'fast', '-crf', '17', '-pix_fmt', 'yuv420p',
     '-c:a', 'aac', '-b:a', '192k', '-ar', String(SR),
-    '-movflags', '+faststart', '-t', duration.toFixed(3),
+    '-movflags', '+faststart', '-t', duration.toFixed(6),
     outPath
   ];
   const ff = spawn(FFMPEG, ffArgs, { stdio: ['pipe', 'inherit', 'pipe'] });
@@ -150,7 +151,7 @@ async function main() {
   if (!v) problems.push('no video stream');
   else {
     if (v.width !== 1920 || v.height !== 1080) problems.push(`resolution ${v.width}x${v.height}`);
-    if (v.r_frame_rate !== '30/1') problems.push(`fps ${v.r_frame_rate}`);
+    if (v.r_frame_rate !== `${FPS}/1`) problems.push(`fps ${v.r_frame_rate}`);
     if (Number(v.nb_read_frames) !== args.count) problems.push(`decoded frames ${v.nb_read_frames} != ${args.count}`);
     if (Math.abs(Number(v.duration) - duration) > 1 / FPS + 0.02) problems.push(`video duration ${v.duration}`);
   }

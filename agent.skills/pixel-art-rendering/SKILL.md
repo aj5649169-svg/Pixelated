@@ -19,8 +19,9 @@ low-resolution raster, never antialiased vector art shrunk down.
 2. **Integer raster primitives only.** Bresenham lines with thickness by parallel offsets;
    scanline polygon fill on rounded integer vertices; midpoint discs; dithered rects.
    Every write clips against the framebuffer bounds.
-3. **Palette.** Use monochrome values for moon, scenery, metal and light. Reserve the
-   two saturated ramps for scarves and belts. Use discrete material bands.
+3. **Palette.** Use stepped violet, mauve and warm horizon colors for the main cut. Reserve contrasting
+   silhouettes and brighter warm/cool accents for the fighters and their blade arcs. The
+   monochrome review cut retains its original palette.
 4. **Silhouette first.** Test the same poses at 160×90, 240×135 and 320×180 scaled to
    equal display size. This film uses 320×180 to retain the hands, blade bevel and heel
    silhouettes at the wider camera framing. Keep the center predominantly dark and use

@@ -9,7 +9,7 @@ console.log('browser: desktop 1280x800');
 const meta = await page.evaluate(() => ({
   frames: window.getFrameCount(), duration: window.getDuration(), fps: window.getFPS()
 }));
-if (!ok(meta.frames === 2700 && meta.duration === 90 && meta.fps === 30, 'API metadata 2700 / 90 / 30')) fails++;
+if (!ok(meta.frames === 2700 && meta.duration === 22.5 && meta.fps === 120, 'API metadata 2700 / 22.5 / 120')) fails++;
 
 // Play advances, pause holds
 await page.click('#btnStart');
@@ -46,7 +46,7 @@ if (!ok(Math.abs(g.vol - 0.30) < 0.001, 'volume slider updates gain target')) fa
 await page.click('#btnReplay');
 await page.waitForTimeout(400);
 const h = await page.evaluate(() => window.getPlaybackState());
-if (!ok(h.playing && h.frame < 20 && h.sources === 1, 'replay restarts near frame 0 with one source')) fails++;
+if (!ok(h.playing && h.frame / meta.fps < 2/3 && h.sources === 1, 'replay restarts near frame 0 with one source')) fails++;
 await page.click('#btnPlay');
 
 // Determinism in the live browser

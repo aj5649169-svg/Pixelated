@@ -79,7 +79,7 @@ const redEnergy = await page.evaluate(() => window.getFrameState(Math.round(71.8
 if (!ok(redEnergy.mode === 'energy' && redEnergy.len > 40, 'red fuses a long energy blade')) fails++;
 
 const dodge = await page.evaluate(() => {
-  const impact = window.getCueManifest().cues.find(c => c.blade && c.time > 32 && c.time < 35);
+  const impact = window.getCueManifest().cues.find(c => c.blade && c.frame > 960 && c.frame < 1050);
   const s = window.getFrameState(impact.frame + 9);
   const crater = s.craters.find(c => c.t === impact.time);
   return { redX: s.red.hip.x, craterX: crater.x, bladeY: window.getFrameState(impact.frame).blue.tip.y };
@@ -90,7 +90,7 @@ if (!ok(Math.abs(dodge.redX - dodge.craterX) > 14 && Math.abs(dodge.bladeY) < 0.
 const manifest = await page.evaluate(() => window.getCueManifest());
 const ids = new Set(manifest.cues.map(c => c.id));
 if (!ok(ids.size === manifest.cues.length, 'cue ids unique')) fails++;
-if (!ok(manifest.cues.every(c => c.time >= 0 && c.time <= 90), 'every cue inside 0..90 s')) fails++;
+if (!ok(manifest.cues.every(c => c.time >= 0 && c.time < manifest.duration && c.time === c.frame / manifest.fps), 'every cue uses its 120 FPS presentation timestamp')) fails++;
 // The sparking point must lie inside both rasterized blade silhouettes. These
 // vertices come from the same skeleton and outline function used by drawFrame.
 const contacts = await page.evaluate(() => {
@@ -127,13 +127,13 @@ if (!ok(contacts.misses.length === 0,
   `sparks lie inside both blades at the exported clash frames (worst centerline gap ${contacts.maxGap.toFixed(3)}) ${contacts.misses[0] ?? ''}`)) fails++;
 if (!ok(contacts.floorMisses.length === 0, 'blade impacts touch the floor on the cue frame')) fails++;
 const split = manifest.clashes.find(c => c.type === 'ultSlash');
-if (!ok(!!split && Math.abs(split.x - 51.04) < 0.1 && Math.abs(split.y + 43.80) < 0.1 && split.bladeGap < 0.6,
+if (!ok(!!split && Math.abs(split.x - 51.04) < 0.1 && Math.abs(split.y + 30.00) < 0.1 && split.bladeGap < 0.6,
   `Red’s blade goes through the meteor (${split?.bladeGap.toFixed(3)} unit gap)`)) fails++;
 const between = await page.evaluate(() => {
   const out = [];
   for (const c of window.getCueManifest().clashes) {
     if (c.type === 'ultSlash') continue;
-    const s = window.getFrameState(Math.round(c.time * 30));
+    const s = window.getFrameState(c.frame);
     const lo = Math.min(s.blue.hip.x, s.red.hip.x) - 12;
     const hi = Math.max(s.blue.hip.x, s.red.hip.x) + 12;
     if (c.x < lo || c.x > hi) out.push(`${c.time}s contact x=${c.x} outside ${lo.toFixed(0)}..${hi.toFixed(0)}`);
@@ -149,10 +149,10 @@ const persist = await page.evaluate(() => {
 });
 if (!ok(persist >= 4, `craters persist to the last frame (${persist})`)) fails++;
 
-// Contact sheets: every second plus key beats
+// Contact sheets: every 30 poses (quarter-second at delivery rate) plus key beats
 console.log('timeline: writing contact frames');
 const shots = [];
-for (let s = 0; s < 90; s++) shots.push(s * 30);
+for (let frame = 0; frame < manifest.frames; frame += 30) shots.push(frame);
 for (const f of [419, 422, 994, 995, 997, 1661, 1824, 1940, 2542, 2543]) shots.push(f);
 let shotCount = 0;
 for (const f of shots) {
