@@ -684,9 +684,9 @@ var RED = [
   K(15.60, 'katanaLow', -26, 1, { len: 30, mode: 'katana' }),
   K(16.00, 'crouch', -30, 1, { len: 30, mode: 'katana' }),
   K(16.60, 'crouch', -34, 1, { len: 30, mode: 'katana' }),
-  K(17.00, 'tuck', -42, 1, { len: 30, mode: 'katana', spin: -70 }),
-  K(17.30, 'tuck', -50, 1, { len: 30, mode: 'katana', spin: -170 }),
-  K(17.60, 'land', -56, 1, { len: 30, mode: 'katana', spin: -180 }),
+  K(17.00, 'tuck', -42, 1, { len: 30, mode: 'katana', spin: -70, y: -14 }),
+  K(17.30, 'tuck', -50, 1, { len: 30, mode: 'katana', spin: -170, y: -20 }),
+  K(17.60, 'land', -56, 1, { len: 30, mode: 'katana', spin: -180, y: -2 }),
   K(18.00, 'katanaLow', -56, 1, { len: 30, mode: 'katana' }),
   K(18.60, 'crouch', -52, 1, { len: 30, mode: 'katana' }),
   K(19.00, 'jumpUp', -44, 1, { len: 30, mode: 'katana', y: -14 }),
@@ -738,8 +738,8 @@ var RED = [
   K(44.00, 'jumpUp', 36, -1, { len: 24, mode: 'dual', y: -14 }),
   K(44.40, 'land', 30, -1, { len: 24, mode: 'dual' }),
   K(45.00, 'katanaLow', 32, -1, { len: 24, mode: 'dual' }),
-  K(45.40, 'tuck', 38, -1, { len: 24, mode: 'dual', spin: -90, y: -8 }),
-  K(45.60, 'tuck', 44, -1, { len: 24, mode: 'dual', spin: -180, y: -6 }),
+  K(45.40, 'tuck', 38, -1, { len: 24, mode: 'dual', spin: -90, y: -18 }),
+  K(45.60, 'tuck', 44, -1, { len: 24, mode: 'dual', spin: -180, y: -22 }),
   K(46.00, 'land', 48, -1, { len: 24, mode: 'dual' }),
   K(46.40, 'crouch', 50, -1, { len: 24, mode: 'dual' }),
   K(47.00, 'katanaParry', 46, -1, { len: 24, mode: 'dual' }),
@@ -841,12 +841,16 @@ function nodeState(a, b, u){
   p.mode = a.p.mode;
   p.two = a.p.two;
   p.fF = a.p.fF; p.fB = a.p.fB;
+  var us = clamp(u, 0, 1);
   return {
     pose: p, x: lerp(a.x, b.x, u), yOff: lerp(a.yOff, b.yOff, u),
     face: a.face, hipY: lerp(a.hipY, b.hipY, u),
     footF: { x: lerp(a.footF.x, b.footF.x, u), y: lerp(a.footF.y, b.footF.y, u) },
     footB: { x: lerp(a.footB.x, b.footB.x, u), y: lerp(a.footB.y, b.footB.y, u) },
-    speed: (b.x - a.x) / Math.max(0.0001, b.t - a.t)
+    speed: (b.x - a.x) / Math.max(0.0001, b.t - a.t),
+    // A facing change is a turn, not a one-frame mirror flip: the body squashes
+    // edge-on over the last 0.12 s of the segment and comes back out mirrored.
+    turn: a.face !== b.face ? us : 0
   };
 }
 
@@ -913,6 +917,9 @@ function buildSkeleton(st){
   var footB = { x: st.footB.x - hip.x, y: st.footB.y - hip.y };
   var fl = twoBone(hip, footF, D.thigh, D.shin, face, 1);
   var bl = twoBone(hip, footB, D.thigh, D.shin, face, 1);
+  // Never let a foot pass through the floor plane, whatever the authored hip height.
+  if (hip.y + fl.end.y > GROUND - 0.6) fl.end.y = GROUND - 0.6 - hip.y;
+  if (hip.y + bl.end.y > GROUND - 0.6) bl.end.y = GROUND - 0.6 - hip.y;
   var sk = {
     hip: hip, top: top, neck: neck, head: head, shF: shF, shB: shB,
     elbowF: af.elbow, hand: af.wrist, elbowB: bEl, handB: bHand,
@@ -923,6 +930,16 @@ function buildSkeleton(st){
     hilt: hilt, tip: tip, dir: dir, pose: p, face: face, swA: swA, speed: st.speed
   };
   if (p.spin) rotateSkeleton(sk, hip, p.spin * Math.PI / 180);
+  if (st.turn){
+    var tc = Math.cos(Math.PI * clamp((st.turn - 0.78) / 0.22, 0, 1));
+    var tk = ['top', 'neck', 'head', 'shF', 'shB', 'elbowF', 'hand', 'elbowB', 'handB',
+              'kneeF', 'footF', 'kneeB', 'footB', 'hilt', 'tip'];
+    for (var ti = 0; ti < tk.length; ti++){
+      var tq = sk[tk[ti]];
+      tq.x = hip.x + (tq.x - hip.x) * tc;
+    }
+    sk.dir.x *= tc;
+  }
   return sk;
 }
 
