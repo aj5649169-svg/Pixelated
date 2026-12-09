@@ -1,0 +1,19 @@
+{
+  "name": "pixel-duel",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Dev-only export and QA tooling for the self-contained pixel_duel.html film.",
+  "scripts": {
+    "render": "node tools/render.mjs",
+    "test": "node tests/contract.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "test:timeline": "node tests/timeline.mjs",
+    "test:audio": "node tests/audio.mjs"
+  },
+  "devDependencies": {
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
+    "@ffprobe-installer/ffprobe": "^2.1.2",
+    "playwright": "1.56.1"
+  }
+}

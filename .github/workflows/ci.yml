@@ -1,0 +1,155 @@
+name: pixel-duel
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pixel-duel-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
+env:
+  CI: '1'
+
+jobs:
+  static:
+    name: static contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Verify lockfile is current
+        run: npm ci --dry-run
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: contract-report
+          path: artifacts/inline.check.js
+          retention-days: 7
+
+  browser:
+    name: browser behaviour
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Browser tests (desktop + mobile viewports)
+        run: npm run test:browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-shots
+          path: artifacts/*.png
+          retention-days: 7
+
+  timeline:
+    name: determinism and animation
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Render all frames, check determinism, contacts and persistence
+        run: npm run test:timeline
+      - name: Build contact sheet
+        run: |
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
+          ffmpeg -y -loglevel error -pattern_type glob -i 'artifacts/frames/f*.png' -filter_complex "scale=320:180:flags=neighbor,tile=5x17" -frames:v 1 artifacts/contact-sheet.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: contact-sheet
+          path: |
+            artifacts/contact-sheet.png
+            artifacts/frames/
+          retention-days: 7
+
+  audio:
+    name: audio mix
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Offline WAV export and cue coverage
+        run: npm run test:audio
+
+  export-preview:
+    name: export diagnostic (6 s)
+    runs-on: ubuntu-latest
+    needs: [static]
+    timeout-minutes: 25
+    if: github.event_name != 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Preview MP4 with trimmed audio
+        run: npm run render -- --preview --out artifacts/preview.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-mp4
+          path: artifacts/preview.mp4
+          retention-days: 7
+
+  export-full:
+    name: full film export (75 s)
+    runs-on: ubuntu-latest
+    needs: [timeline, audio]
+    timeout-minutes: 45
+    if: github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Render 1920x1080 MP4 with 48 kHz audio
+        run: npm run render -- --out artifacts/pixel_duel.mp4 --keep-wav
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pixel-duel-film
+          path: |
+            artifacts/pixel_duel.mp4
+            artifacts/soundtrack.wav
+            artifacts/contact-sheet.png
+            pixel_duel.html
+          retention-days: 14

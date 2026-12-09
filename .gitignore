@@ -1,0 +1,9 @@
+node_modules/
+artifacts/frames/
+artifacts/check/
+artifacts/_v_*.html
+artifacts/_w_*.html
+artifacts/inline.check.js
+artifacts/export-mode.png
+artifacts/viewport-portrait.png
+*.log

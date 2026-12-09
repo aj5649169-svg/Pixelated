@@ -1,0 +1,33 @@
+---
+name: video-export-ci
+description: Stream raw frame bytes from the deterministic canvas API into FFmpeg with nearest-neighbour upscale and muxed WAV, verify with ffprobe, and run it reproducibly in CI. Use when adding or changing export tooling or CI media jobs.
+---
+
+# video-export-ci
+
+## Purpose
+Produce a real 1920×1080 / 30 fps / 75.000 s MP4 with 48 kHz audio, from the same code that
+plays in the browser, without screenshot spam.
+
+## Rules
+
+1. **Raw frames, not PNGs.** `renderFrame(i)` → `getFrameRGBA()` → write the 230,400-byte
+   RGBA buffer to FFmpeg stdin, awaiting `drain` when `write()` returns false. Never 2,250
+   PNG screenshots.
+2. **Audio once.** `renderAudioWav()` → write `soundtrack.wav`; mux it in the same command.
+   Preview runs trim the audio with `-ss`/`-t` or are labelled silent diagnostic.
+3. **Exact FFmpeg arguments.** `-f rawvideo -pixel_format rgba -video_size 320x180
+   -framerate 30 -i pipe:0 -i soundtrack.wav -vf scale=1920:1080:flags=neighbor -frames:v 2250
+   -c:v libx264 -preset fast -crf 17 -pix_fmt yuv420p -c:a aac -b:a 192k -ar 48000
+   -movflags +faststart -t 75`. Pass an argument array (no shell quoting) so Windows paths
+   with spaces work.
+4. **ffprobe gate.** Assert 1920×1080, `30/1`, 2,250 decoded frames (`-count_frames`), video
+   duration 75 s ± 1 frame, audio stream present, 48 kHz, non-silent audio, audio/video end
+   aligned within container tolerance. A failed assertion is a failed export.
+5. **Robust runner.** Progress to stderr with frame count and rate, bounded global timeout,
+   SIGINT cleanup, explicit exit codes, child stderr surfaced on failure.
+6. **CI discipline.** Pinned Playwright and lockfile, cached browsers, short preview MP4 on
+   normal pushes, full MP4 on manual dispatch/delivery commit, artifacts with short retention.
+   Do not commit raw frames, node_modules or large media.
+7. **Measure, do not invent.** Report the measured frames/second of the local sample and the
+   full export. Never claim CI passed a job you did not see pass.

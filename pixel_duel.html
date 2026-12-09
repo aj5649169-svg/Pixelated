@@ -1,0 +1,2238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#04050a">
+<title>PIXEL DUEL — 75s</title>
+<style>
+  :root{ --ink:#eceef1; --dim:#98a1ab; --line:#2a3038; }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; height:100%; background:#04050a; overflow:hidden; touch-action:manipulation; }
+  body{ font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; color:var(--ink);
+        -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; }
+  #wrap{ position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+         padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  #stage{ position:relative; background:#000; width:min(100%, calc(100vh * 16 / 9)); aspect-ratio:16/9;
+          max-height:100%; overflow:hidden; box-shadow:0 0 0 1px #171b21; }
+  canvas#view{ display:block; width:100%; height:100%; background:#000;
+               image-rendering:pixelated; image-rendering:crisp-edges; }
+  #ui{ position:absolute; left:0; right:0; bottom:0; display:flex; align-items:center; gap:8px;
+       padding:8px 10px; background:linear-gradient(to top, rgba(4,5,10,.92), rgba(4,5,10,.62), rgba(4,5,10,0));
+       transition:opacity .18s ease; }
+  #ui.hidden{ opacity:0; pointer-events:none; }
+  button{ font:inherit; color:var(--ink); background:rgba(24,29,36,.86); border:1px solid var(--line);
+          border-radius:2px; padding:5px 9px; min-width:30px; cursor:pointer; }
+  button:hover{ background:rgba(38,46,56,.95); }
+  button:active{ transform:translateY(1px); }
+  button[aria-pressed="true"]{ border-color:#5a6d84; color:#fff; }
+  #seek{ flex:1 1 auto; min-width:60px; height:16px; margin:0; accent-color:#c9d2dc; cursor:pointer; }
+  #vol{ width:64px; height:16px; margin:0; accent-color:#c9d2dc; }
+  #tc{ color:var(--dim); min-width:44px; text-align:right; font-variant-numeric:tabular-nums; }
+  #start{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+          gap:10px; background:rgba(4,5,10,.55); backdrop-filter:blur(1px); }
+  #start.hidden{ display:none; }
+  #btnStart{ font-size:14px; letter-spacing:.16em; padding:11px 22px; border-color:#4b5a6c;
+             background:rgba(16,20,26,.92); }
+  #hint{ color:var(--dim); letter-spacing:.08em; }
+  #load{ position:absolute; left:10px; bottom:44px; color:var(--dim); letter-spacing:.1em; opacity:0;
+         transition:opacity .2s ease; pointer-events:none; }
+  #load.on{ opacity:1; }
+  body.export #ui, body.export #start, body.export #load{ display:none !important; }
+  noscript{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--dim); }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="view" width="320" height="180"></canvas>
+    <div id="load">PREPARING SOUND…</div>
+    <div id="ui">
+      <button id="btnPlay" type="button" aria-label="Play or pause">▶</button>
+      <button id="btnReplay" type="button" aria-label="Replay">↺</button>
+      <input id="seek" type="range" min="0" max="2249" step="1" value="0" aria-label="Seek">
+      <span id="tc">00:00</span>
+      <button id="btnMute" type="button" aria-label="Mute" aria-pressed="false">♪</button>
+      <input id="vol" type="range" min="0" max="100" step="1" value="72" aria-label="Volume">
+      <button id="btnHide" type="button" aria-label="Hide controls">⌄</button>
+      <button id="btnFull" type="button" aria-label="Fullscreen">⛶</button>
+    </div>
+    <div id="start">
+      <button id="btnStart" type="button">▶ PLAY</button>
+      <div id="hint">75 SECONDS · SOUND ON</div>
+    </div>
+    <noscript>This animation needs JavaScript.</noscript>
+  </div>
+</div>
+<script>
+(function(){
+"use strict";
+
+/* =========================================================================
+   1. CONSTANTS AND PALETTE
+   ========================================================================= */
+var W = 320, H = 180, FPS = 30, DURATION = 75, FRAMES = 2250, SR = 48000;
+var GROUND = 0;
+
+function rgb(r, g, b){ return (0xff000000 | (b << 16) | (g << 8) | r) >>> 0; }
+
+var C = {
+  voidc:  rgb(6, 7, 9),
+  sky0:   rgb(10, 12, 15),
+  sky1:   rgb(15, 18, 22),
+  sky2:   rgb(21, 25, 30),
+  starA:  rgb(34, 39, 46),
+  starB:  rgb(64, 70, 78),
+  moonL:  rgb(240, 240, 229),
+  moonM:  rgb(206, 207, 194),
+  moonD:  rgb(168, 170, 158),
+  moonE:  rgb(120, 123, 114),
+  cloudA: rgb(26, 30, 36),
+  cloudB: rgb(38, 43, 50),
+  cloudC: rgb(52, 58, 66),
+  ruinF:  rgb(31, 35, 40),
+  ruinF2: rgb(41, 46, 52),
+  ruinN:  rgb(23, 26, 30),
+  st0:    rgb(62, 68, 74),
+  st1:    rgb(48, 53, 58),
+  st2:    rgb(37, 40, 45),
+  st3:    rgb(26, 29, 33),
+  st4:    rgb(19, 21, 25),
+  crack:  rgb(13, 15, 18),
+  dust0:  rgb(88, 94, 101),
+  dust1:  rgb(66, 71, 78),
+  dust2:  rgb(48, 52, 58),
+  white:  rgb(247, 248, 243),
+  bone:   rgb(232, 233, 226),
+  boneD:  rgb(183, 186, 181),
+  limbD:  rgb(122, 128, 135),
+  limbD2: rgb(84, 89, 96),
+  scarfB: rgb(38, 118, 255),
+  scarfB2:rgb(112, 188, 255),
+  scarfB3:rgb(18, 64, 170),
+  scarfR: rgb(226, 48, 42),
+  scarfR2:rgb(255, 138, 118),
+  scarfR3:rgb(146, 24, 22),
+  spark:  rgb(255, 252, 226),
+  hot:    rgb(255, 214, 140),
+  crater: rgb(16, 18, 21),
+  crater2:rgb(29, 32, 36)
+};
+var PAL_BLUE = { scarf: C.scarfB, glow: C.scarfB2, dark: C.scarfB3 };
+var PAL_RED  = { scarf: C.scarfR, glow: C.scarfR2, dark: C.scarfR3 };
+
+/* =========================================================================
+   2. SEEDED RANDOM — no Math.random anywhere in rendering
+   ========================================================================= */
+function hash32(a, b){
+  var h = 2166136261 >>> 0;
+  h = Math.imul(h ^ (a | 0), 16777619) >>> 0;
+  h = Math.imul(h ^ (b | 0), 16777619) >>> 0;
+  h ^= h >>> 13; h = Math.imul(h, 2246822507) >>> 0;
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+function rngFrom(seed){
+  var s = seed >>> 0;
+  return function(){
+    s = (s + 0x6D2B79F5) >>> 0;
+    var t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t = t + (Math.imul(t ^ (t >>> 7), t | 61) ^ t);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function clamp(v, a, b){ return v < a ? a : (v > b ? b : v); }
+function lerp(a, b, u){ return a + (b - a) * u; }
+function smooth(u){ return u * u * (3 - 2 * u); }
+
+/* =========================================================================
+   3. LOW-RESOLUTION RASTERIZER (integer only, no antialiasing)
+   ========================================================================= */
+var canvas = document.getElementById('view');
+var ctx = canvas.getContext('2d', { alpha: false });
+var image = ctx.createImageData(W, H);
+var fb = new Uint32Array(image.data.buffer);
+var BAYER = [0,8,2,10, 12,4,14,6, 3,11,1,9, 15,7,13,5];
+
+function clear(c){ fb.fill(c); }
+function px(x, y, c){
+  if (x < 0 || y < 0 || x >= W || y >= H) return;
+  fb[y * W + x] = c;
+}
+function hline(y, x0, x1, c){
+  if (y < 0 || y >= H) return;
+  if (x0 > x1){ var t = x0; x0 = x1; x1 = t; }
+  if (x1 < 0 || x0 >= W) return;
+  if (x0 < 0) x0 = 0;
+  if (x1 > W - 1) x1 = W - 1;
+  var o = y * W;
+  for (var x = x0; x <= x1; x++) fb[o + x] = c;
+}
+function vline(x, y0, y1, c){
+  if (x < 0 || x >= W) return;
+  if (y0 > y1){ var t = y0; y0 = y1; y1 = t; }
+  if (y1 < 0 || y0 >= H) return;
+  if (y0 < 0) y0 = 0;
+  if (y1 > H - 1) y1 = H - 1;
+  for (var y = y0; y <= y1; y++) fb[y * W + x] = c;
+}
+function rect(x, y, w, h, c){
+  for (var j = 0; j < h; j++) hline(y + j, x, x + w - 1, c);
+}
+function line(x0, y0, x1, y1, c, th){
+  th = th || 1;
+  x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
+  var dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+  var sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  var err = dx - dy, o = Math.floor((th - 1) / 2), q;
+  for (;;){
+    if (th <= 1) px(x0, y0, c);
+    else if (th === 2){ px(x0, y0, c); px(x0 + 1, y0, c); }
+    else { for (q = 0; q < th; q++) px(x0 + o, y0 + q, c); }
+    if (x0 === x1 && y0 === y1) break;
+    var e2 = err * 2;
+    if (e2 > -dy){ err -= dy; x0 += sx; }
+    if (e2 < dx){ err += dx; y0 += sy; }
+  }
+}
+function poly(pts, c){
+  var n = pts.length, i, j;
+  if (n < 3) return;
+  var minY = 1e9, maxY = -1e9;
+  for (i = 0; i < n; i++){
+    if (pts[i][1] < minY) minY = pts[i][1];
+    if (pts[i][1] > maxY) maxY = pts[i][1];
+  }
+  var y0 = Math.max(0, Math.floor(minY)), y1 = Math.min(H - 1, Math.ceil(maxY));
+  for (var y = y0; y <= y1; y++){
+    var xs = [];
+    for (i = 0; i < n; i++){
+      var a = pts[i], b = pts[(i + 1) % n];
+      if ((a[1] <= y && b[1] > y) || (b[1] <= y && a[1] > y)){
+        xs.push(a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1]));
+      }
+    }
+    xs.sort(function(p, q){ return p - q; });
+    for (j = 0; j + 1 < xs.length; j += 2) hline(y, Math.round(xs[j]), Math.round(xs[j + 1]), c);
+  }
+}
+function quad(ax, ay, bx, by, w, c){
+  var dx = bx - ax, dy = by - ay, d = Math.hypot(dx, dy) || 1;
+  var nx = -dy / d * w * 0.5, ny = dx / d * w * 0.5;
+  poly([[ax + nx, ay + ny], [bx + nx, by + ny], [bx - nx, by - ny], [ax - nx, ay - ny]], c);
+}
+function disc(cx, cy, r, c){
+  cx = Math.round(cx); cy = Math.round(cy); r = Math.max(0, Math.round(r));
+  for (var dy = -r; dy <= r; dy++){
+    var dx = Math.floor(Math.sqrt(r * r - dy * dy));
+    hline(cy + dy, cx - dx, cx + dx, c);
+  }
+}
+function ring(cx, cy, r, th, c){
+  cx = Math.round(cx); cy = Math.round(cy); r = Math.max(1, Math.round(r));
+  var inner = Math.max(0, r - Math.max(1, th));
+  for (var dy = -r; dy <= r; dy++){
+    var out = Math.floor(Math.sqrt(r * r - dy * dy));
+    var ins = Math.abs(dy) <= inner ? Math.floor(Math.sqrt(Math.max(0, inner * inner - dy * dy))) : -1;
+    if (ins < 0) hline(cy + dy, cx - out, cx + out, c);
+    else { hline(cy + dy, cx - out, cx - ins - 1, c); hline(cy + dy, cx + ins + 1, cx + out, c); }
+  }
+}
+function dither(x, y, w, h, c, level){
+  for (var j = 0; j < h; j++){
+    for (var i = 0; i < w; i++){
+      if (BAYER[((y + j) & 3) * 4 + ((x + i) & 3)] < level) px(x + i, y + j, c);
+    }
+  }
+}
+
+/* =========================================================================
+   4. CAMERA
+   ========================================================================= */
+var cam = { x: 0, y: -28, z: 1, sx: 0, sy: 0 };
+function SX(wx){ return Math.round(W * 0.5 + (wx - cam.x) * cam.z + cam.sx); }
+function SY(wy){ return Math.round(H * 0.5 + (wy - cam.y) * cam.z + cam.sy); }
+function SP(p){ return [SX(p.x), SY(p.y)]; }
+function sz(v){ return v * cam.z; }
+function th(w){ return Math.max(1, Math.round(w * cam.z)); }
+
+/* =========================================================================
+   5. ENVIRONMENT — sky, moon, clouds, ruins, cracked floor
+   ========================================================================= */
+var RUINS = [
+  { x: -300, w: 34, h: 66, k: 2 }, { x: -246, w: 26, h: 112, k: 0 },
+  { x: -206, w: 18, h: 74, k: 1 }, { x: -168, w: 42, h: 100, k: 2 },
+  { x: -112, w: 26, h: 86, k: 1 }, { x: -66, w: 16, h: 52, k: 0 },
+  { x: -18, w: 50, h: 128, k: 3 }, { x: 46, w: 22, h: 70, k: 1 },
+  { x: 92, w: 38, h: 110, k: 2 }, { x: 146, w: 20, h: 60, k: 0 },
+  { x: 194, w: 46, h: 94, k: 3 }, { x: 250, w: 24, h: 76, k: 1 },
+  { x: 296, w: 30, h: 64, k: 0 }, { x: 28, w: 12, h: 40, k: 1 },
+  { x: -340, w: 30, h: 88, k: 3 }, { x: 344, w: 28, h: 92, k: 2 }
+];
+
+function drawSky(){
+  clear(C.sky0);
+  rect(0, 0, W, 46, C.sky0);
+  dither(0, 44, W, 22, C.sky1, 6);
+  dither(0, 60, W, 30, C.sky1, 9);
+  dither(0, 74, W, 22, C.sky2, 8);
+  for (var i = 0; i < 64; i++){
+    var r = rngFrom(hash32(i, 91));
+    var wx = r() * 640 - 320;
+    var sx = Math.round(W * 0.5 + (wx - cam.x * 0.06) * cam.z);
+    sx = ((sx % W) + W) % W;
+    var sy = Math.round(r() * 62 - ((cam.y + 28) * 0.10)) + 4;
+    if (sy < 0 || sy > 78) continue;
+    px(sx, sy, r() < 0.28 ? C.starB : C.starA);
+    if (i % 9 === 0 && sy + 1 < 80){ px(sx, sy + 1, C.starA); px(sx + 1, sy, C.starA); }
+  }
+}
+
+function drawMoon(t){
+  var par = 0.35;
+  var cx = W * 0.5 + (-26 - cam.x * par) * cam.z;
+  var cy = 90 + (-114 - cam.y * par) * cam.z;
+  var r = 41 * cam.z;
+  if (r < 2) return;
+  var i, dy, dx;
+  for (i = 0; i < 3; i++) dither(Math.round(cx - r - 14), Math.round(cy - r - 14),
+    Math.round(r * 2 + 28), Math.round(r * 2 + 28), C.sky2, 2 + i);
+  disc(cx, cy, r, C.moonM);
+  for (dy = -r; dy <= r; dy += 2){
+    dx = Math.floor(Math.sqrt(Math.max(0, r * r - dy * dy)));
+    if (dy < -r * 0.15) hline(Math.round(cy + dy), Math.round(cx - dx), Math.round(cx + dx * 0.55), C.moonL);
+    if (dy > r * 0.55) hline(Math.round(cy + dy), Math.round(cx - dx), Math.round(cx + dx), C.moonD);
+  }
+  ring(cx, cy, r, 2, C.moonE);
+  var cr = [[-16, -10, 5], [9, -17, 4], [15, 3, 6], [-6, 12, 4], [23, 15, 3], [-23, 15, 3], [2, 5, 2]];
+  for (i = 0; i < cr.length; i++){
+    var q = cr[i];
+    disc(cx + q[0] * cam.z, cy + q[1] * cam.z, q[2] * cam.z, C.moonD);
+    var qx = Math.round(cx + q[0] * cam.z), qy = Math.round(cy + q[1] * cam.z);
+    hline(qy - Math.round(q[2] * cam.z), qx - Math.round(q[2] * cam.z * 0.6), qx + Math.round(q[2] * cam.z * 0.6), C.moonL);
+    if (i % 3 === 0) px(qx + 1, qy + 1, C.moonE);
+  }
+  dither(Math.round(cx - r), Math.round(cy + r * 0.72), Math.round(r * 2), Math.round(r * 0.3), C.sky1, 5);
+}
+
+function cloudBlob(cx, cy, s, col1, col2, seed){
+  var r = rngFrom(seed);
+  for (var i = 0; i < 6; i++){
+    var w = Math.round((8 + r() * 20) * s);
+    var h = Math.round((2 + r() * 3) * s);
+    hline(cy - i * Math.max(1, Math.round(2 * s)) + Math.round(r() * 2),
+      cx - Math.round(w * 0.5), cx + Math.round(w * 0.5), i < 2 ? col1 : col2);
+    if (h > 2) hline(cy - i * Math.max(1, Math.round(2 * s)) + 1, cx - Math.round(w * 0.35), cx + Math.round(w * 0.4), col1);
+  }
+}
+
+function drawClouds(t){
+  var i, r;
+  for (i = 0; i < 7; i++){
+    r = rngFrom(hash32(i, 33));
+    var wx = -340 + i * 96 + (t * 1.6) % 96;
+    var sx = Math.round(W * 0.5 + (wx - cam.x * 0.35) * cam.z);
+    var sy = Math.round(90 + (-96 + r() * 22 - cam.y * 0.35) * cam.z);
+    if (sx < -70 || sx > W + 70) continue;
+    cloudBlob(sx, sy, cam.z * (0.8 + r() * 0.5), C.cloudB, C.cloudA, hash32(i, 41));
+  }
+  for (i = 0; i < 5; i++){
+    r = rngFrom(hash32(i, 77));
+    var wx2 = -250 + i * 130 + (t * 3.1) % 130;
+    var sx2 = Math.round(W * 0.5 + (wx2 - cam.x * 0.55) * cam.z);
+    var sy2 = Math.round(90 + (-78 + r() * 18 - cam.y * 0.55) * cam.z);
+    if (sx2 < -70 || sx2 > W + 70) continue;
+    cloudBlob(sx2, sy2, cam.z * (0.9 + r() * 0.6), C.cloudC, C.cloudB, hash32(i, 53));
+  }
+}
+
+function drawRuinStructure(o, par, dark, baseY){
+  var sx = SX(o.x + cam.x - cam.x * par);
+  var w = Math.max(2, Math.round(o.w * cam.z));
+  var h = Math.round(o.h * cam.z);
+  if (sx + w < -10 || sx - w > W + 10) return;
+  var top = baseY - h;
+  var r = rngFrom(hash32(o.x | 0, o.k));
+  if (o.k === 0 || o.k === 2){
+    rect(sx - w / 2, top, w, h, dark ? C.ruinN : C.ruinF);
+    var dent = Math.round((4 + r() * 10) * cam.z);
+    poly([[sx - w / 2, top + dent], [sx - w / 4, top + dent * 0.3], [sx, top + dent * 1.4],
+          [sx + w / 4, top + dent * 0.2], [sx + w / 2, top + dent * 1.2],
+          [sx + w / 2, top], [sx - w / 2, top]], dark ? C.ruinN : C.ruinF2);
+    for (var y = top + dent + 6; y < baseY; y += Math.max(3, Math.round(7 * cam.z))){
+      hline(y, sx - w / 2, sx + w / 2, dark ? C.voidc : C.ruinN);
+    }
+    if (o.k === 0){
+      rect(sx - w / 2, top + h * 0.55, w, Math.max(2, Math.round(3 * cam.z)), dark ? C.voidc : C.ruinN);
+    }
+  } else {
+    var lw = Math.max(3, Math.round(w * 0.3));
+    rect(sx - w / 2, top + Math.round(h * 0.2), lw, h, dark ? C.ruinN : C.ruinF);
+    rect(sx + w / 2 - lw, top, lw, h, dark ? C.ruinN : C.ruinF);
+    if (o.k === 3){
+      var y2 = top + Math.round(h * 0.2);
+      poly([[sx - w / 2, y2], [sx - w / 2 + lw, y2], [sx, y2 - Math.round(h * 0.16)],
+            [sx + w / 2 - lw, y2], [sx + w / 2, y2], [sx, y2 + Math.round(h * 0.05)]],
+           dark ? C.ruinN : C.ruinF2);
+    }
+    for (var y3 = top + Math.round(h * 0.24); y3 < baseY; y3 += Math.max(4, Math.round(9 * cam.z))){
+      hline(y3, sx - w / 2, sx - w / 2 + lw, dark ? C.voidc : C.ruinN);
+      hline(y3 + 1, sx + w / 2 - lw, sx + w / 2, dark ? C.voidc : C.ruinN);
+    }
+  }
+}
+
+function drawRuins(){
+  var baseY = SY(GROUND) - Math.round(2 * cam.z);
+  for (var i = 0; i < RUINS.length; i += 2) drawRuinStructure(RUINS[i], 0.55, true, baseY);
+  for (i = 1; i < RUINS.length; i += 2) drawRuinStructure(RUINS[i], 0.74, false, baseY);
+  var near = [[-176, 34, 26], [-84, 20, 34], [124, 30, 22], [214, 26, 30], [-268, 22, 24]];
+  for (i = 0; i < near.length; i++){
+    var o = near[i];
+    var sx = SX(o[0]);
+    var w = Math.round(o[1] * cam.z), h = Math.round(o[2] * cam.z);
+    if (sx + w < -10 || sx - w > W + 10) continue;
+    poly([[sx - w, baseY], [sx - w, baseY - h * 0.7], [sx - w * 0.4, baseY - h],
+          [sx + w * 0.2, baseY - h * 0.62], [sx + w, baseY - h * 0.9], [sx + w, baseY]], C.ruinN);
+  }
+}
+
+function drawFloor(t){
+  var gy = SY(GROUND);
+  rect(0, gy, W, H - gy, C.st3);
+  hline(gy, 0, W - 1, C.st1);
+  hline(gy + 1, 0, W - 1, C.st2);
+  var rowH = Math.max(5, Math.round(9 * cam.z));
+  var row = 0;
+  for (var y = gy + 2; y < H; y += rowH, row++){
+    var r = rngFrom(hash32(row, 17));
+    var off = Math.round(r() * 20);
+    var bw = Math.max(12, Math.round((18 + r() * 14) * cam.z));
+    var wx0 = Math.floor((cam.x - 170) / bw) * bw;
+    for (var k = -1; k < W / bw + 3; k++){
+      var wx = wx0 + k * bw + off;
+      var sx = SX(wx);
+      var shade = r();
+      var col = shade < 0.34 ? C.st2 : (shade < 0.7 ? C.st3 : C.st1);
+      if (row % 3 === 2 && shade > 0.62) col = C.st2;
+      poly([[sx, y], [sx + bw - 1, y + 1], [sx + bw - 2, y + rowH - 2], [sx + 1, y + rowH - 1]], col);
+      hline(y + rowH - 1, sx, sx + bw - 2, C.crack);
+      vline(sx + bw - 1, y + 1, y + rowH - 2, C.crack);
+    }
+  }
+  var cracks = [[-70, 9], [-24, 15], [18, 7], [58, 18], [104, 12], [-118, 20], [142, 9], [-160, 14]];
+  for (var i = 0; i < cracks.length; i++){
+    var rr = rngFrom(hash32(i, 71));
+    var cx = cracks[i][0], cy = gy + 4 + rr() * 8;
+    var pts = [];
+    var n = 4 + Math.floor(rr() * 3);
+    for (var j = 0; j < n; j++){
+      pts.push([SX(cx + (rr() - 0.5) * cracks[i][1]), Math.round(cy + j * (4 + rr() * 7))]);
+    }
+    for (j = 0; j + 1 < pts.length; j++) line(pts[j][0], pts[j][1], pts[j + 1][0], pts[j + 1][1], C.crack, 1);
+  }
+  if (t < 1.1) dither(0, gy, W, H - gy, C.voidc, Math.round(12 * (1 - t / 1.1)));
+}
+
+/* =========================================================================
+   6. SKELETON — two-bone IK, forward kinematics, weapon attachment
+   ========================================================================= */
+var D = { thigh: 11, shin: 11.5, torso: 17, upper: 8, fore: 7.5, neck: 3.0, head: 5.0 };
+
+function twoBone(hip, foot, l1, l2, face, bend){
+  var dx = foot.x - hip.x, dy = foot.y - hip.y;
+  var d = Math.hypot(dx, dy) || 0.0001;
+  var maxd = l1 + l2 - 0.05, mind = Math.abs(l1 - l2) + 0.2;
+  if (d > maxd){ var s = maxd / d; dx *= s; dy *= s; d = maxd; }
+  if (d < mind){ var s2 = mind / d; dx *= s2; dy *= s2; d = mind; }
+  var ux = dx / d, uy = dy / d;
+  var a = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
+  var hgt = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+  var mx = hip.x + ux * a, my = hip.y + uy * a;
+  return {
+    joint: { x: mx + uy * hgt * face * bend, y: my - ux * hgt * face * bend },
+    end: { x: hip.x + dx, y: hip.y + dy }
+  };
+}
+function armFK(sh, a1, extra, face){
+  var r1 = a1 * Math.PI / 180, r2 = (a1 + extra) * Math.PI / 180;
+  var el = { x: sh.x + Math.sin(r1) * D.upper * face, y: sh.y + Math.cos(r1) * D.upper };
+  return { elbow: el, wrist: { x: el.x + Math.sin(r2) * D.fore * face, y: el.y + Math.cos(r2) * D.fore } };
+}
+
+/* =========================================================================
+   7. POSES — complete skeletons as data (all fields always present)
+   ========================================================================= */
+var P0 = { hip: -22, lean: 8, head: 0, spin: 0, shF: 42, elF: 48, shB: -22, elB: 40,
+           fF: [8, 22], fB: [-9, 22], sw: 35, two: false, len: 34, mode: 'great' };
+
+function P(o){
+  var p = {}, k;
+  for (k in P0) p[k] = P0[k];
+  for (k in o) p[k] = o[k];
+  return p;
+}
+
+var POSES = {
+  stance:      P({ fF: [7, 22], fB: [-8, 22], sw: 128 }),
+  stanceLow:   P({ hip: -19, lean: 12, shF: 52, elF: 40, shB: -26, elB: 38, fF: [9, 19], fB: [-10, 19], sw: 138 }),
+  walkA:       P({ lean: 6, shF: 30, elF: 28, shB: -18, elB: 34, fF: [11, 21], fB: [-10, 22], sw: 202 }),
+  walkB:       P({ lean: 6, shF: 52, elF: 24, shB: -30, elB: 40, fF: [-9, 22], fB: [10, 21], sw: 196 }),
+  sprintA:     P({ hip: -20, lean: 24, head: -6, shF: -22, elF: 42, shB: -54, elB: 28, fF: [13, 20], fB: [-12, 22], sw: 26 }),
+  sprintB:     P({ hip: -20, lean: 24, head: -6, shF: -44, elF: 30, shB: -12, elB: 40, fF: [-11, 22], fB: [12, 20], sw: 20 }),
+  guard:       P({ hip: -23, lean: 2, shF: 66, elF: 44, shB: 30, elB: 52, fF: [11, 23], fB: [-11, 23], sw: 122 }),
+  windupH:     P({ hip: -24, lean: -13, head: -8, shF: 152, elF: 20, shB: -28, elB: 30, fF: [13, 23], fB: [-13, 24], sw: 205, two: true }),
+  swingH:      P({ hip: -23, lean: 30, head: 6, shF: 72, elF: 8, shB: 22, elB: 20, fF: [17, 22], fB: [-14, 23], sw: 96, two: true }),
+  followH:     P({ hip: -21, lean: 39, head: 8, shF: 38, elF: 4, shB: -4, elB: 16, fF: [19, 21], fB: [-12, 23], sw: 44, two: true }),
+  parry:       P({ hip: -23, lean: 0, shF: 74, elF: 48, shB: 26, elB: 56, fF: [10, 23], fB: [-12, 23], sw: 148 }),
+  recoil:      P({ hip: -22, lean: -18, head: -6, shF: 18, elF: 30, shB: -42, elB: 22, fF: [6, 22], fB: [-15, 24], sw: 172 }),
+  thrust:      P({ hip: -22, lean: 26, shF: 92, elF: 4, shB: -22, elB: 30, fF: [19, 22], fB: [-10, 23], sw: 92 }),
+  slideLow:    P({ hip: -10, lean: 54, head: 14, shF: -34, elF: 22, shB: -54, elB: 18, fF: [18, 10], fB: [-8, 11], sw: 200 }),
+  slideUnder:  P({ hip: -7, lean: 74, head: 18, shF: -50, elF: 16, shB: -66, elB: 14, fF: [15, 7], fB: [-10, 8], sw: 210 }),
+  tuck:        P({ hip: -13, lean: 62, head: 20, shF: -18, elF: 30, shB: -40, elB: 26, fF: [9, 12], fB: [1, 14], sw: 190 }),
+  jumpUp:      P({ hip: -30, lean: 10, head: -4, shF: 136, elF: 18, shB: 150, elB: 16, fF: [7, 13], fB: [-7, 16], sw: 186 }),
+  aerial:      P({ hip: -30, lean: 22, head: 0, shF: 118, elF: 8, shB: -30, elB: 28, fF: [11, 12], fB: [-9, 15], sw: 118 }),
+  land:        P({ hip: -16, lean: 20, shF: 30, elF: 30, shB: -20, elB: 30, fF: [13, 16], fB: [-13, 17], sw: 56 }),
+  crouch:      P({ hip: -15, lean: 24, head: -4, shF: 62, elF: 38, shB: -12, elB: 34, fF: [11, 15], fB: [-11, 16], sw: 78 }),
+  overhead:    P({ hip: -22, lean: -6, head: -10, shF: 172, elF: -14, shB: 168, elB: -10, fF: [9, 22], fB: [-11, 23], sw: 188, two: true }),
+  slamDown:    P({ hip: -20, lean: 34, head: 8, shF: 78, elF: 4, shB: 62, elB: 10, fF: [17, 20], fB: [-15, 22], sw: 84, two: true }),
+  giantRaise:  P({ hip: -24, lean: -15, head: -12, shF: 178, elF: -8, shB: 172, elB: -6, fF: [13, 23], fB: [-15, 24], sw: 192, two: true }),
+  giantStrain: P({ hip: -20, lean: -8, head: -6, shF: 166, elF: 2, shB: 160, elB: 4, fF: [15, 21], fB: [-15, 23], sw: 172, two: true }),
+  giantDown:   P({ hip: -17, lean: 42, head: 10, shF: 70, elF: 0, shB: 56, elB: 6, fF: [19, 19], fB: [-17, 23], sw: 74, two: true }),
+  pullBlade:   P({ hip: -20, lean: 26, head: 4, shF: 82, elF: 20, shB: 66, elB: 22, fF: [14, 20], fB: [-14, 22], sw: 110, two: true }),
+  cleaverLift: P({ hip: -23, lean: -10, head: -6, shF: 158, elF: 10, shB: 150, elB: 12, fF: [12, 22], fB: [-13, 23], sw: 196, two: true }),
+  exhausted:   P({ hip: -21, lean: 26, head: 16, shF: 8, elF: 10, shB: -8, elB: 14, fF: [8, 21], fB: [-9, 21], sw: 10 }),
+  kneel:       P({ hip: -14, lean: 30, head: 22, shF: 74, elF: 4, shB: -6, elB: 10, fF: [11, 14], fB: [-12, 4], sw: 98 }),
+  kneelLook:   P({ hip: -14, lean: 18, head: -6, shF: 74, elF: 4, shB: -6, elB: 10, fF: [11, 14], fB: [-12, 4], sw: 96 }),
+  acknowledge: P({ hip: -22, lean: 2, head: -6, shF: 54, elF: 42, shB: -14, elB: 30, fF: [8, 22], fB: [-10, 22], sw: 62 }),
+
+  /* red: light, one handed, katana low */
+  draw:        P({ hip: -22, lean: 4, shF: 8, elF: 18, shB: 62, elB: 46, fF: [9, 22], fB: [-10, 22], sw: 6, len: 30, mode: 'katana' }),
+  katanaLow:   P({ hip: -22, lean: 10, shF: 26, elF: 26, shB: -14, elB: 30, fF: [10, 22], fB: [-10, 22], sw: -42, len: 30, mode: 'katana' }),
+  katanaHigh:  P({ hip: -23, lean: -8, shF: 148, elF: 22, shB: -36, elB: 26, fF: [11, 23], fB: [-12, 23], sw: 198, len: 30, mode: 'katana' }),
+  katanaSlash: P({ hip: -22, lean: 28, head: 6, shF: 80, elF: 10, shB: -30, elB: 24, fF: [16, 22], fB: [-13, 23], sw: 92, len: 30, mode: 'katana' }),
+  katanaThrust:P({ hip: -22, lean: 30, shF: 96, elF: 2, shB: -34, elB: 26, fF: [18, 22], fB: [-11, 23], sw: 94, len: 30, mode: 'katana' }),
+  katanaParry: P({ hip: -23, lean: 4, shF: 70, elF: 46, shB: -20, elB: 34, fF: [10, 23], fB: [-12, 23], sw: 140, len: 30, mode: 'katana' }),
+  dualIdle:    P({ hip: -23, lean: 6, shF: 30, elF: 30, shB: 44, elB: 40, fF: [10, 22], fB: [-10, 22], sw: 40, len: 24, mode: 'dual' }),
+  dualCharge:  P({ hip: -22, lean: -8, head: -8, shF: -48, elF: 18, shB: -70, elB: 16, fF: [12, 22], fB: [-12, 22], sw: -40, len: 24, mode: 'dual' }),
+  dualSlash:   P({ hip: -22, lean: 26, head: 6, shF: 104, elF: 6, shB: 82, elB: 10, fF: [16, 21], fB: [-13, 22], sw: 104, len: 24, mode: 'dual' }),
+  energyGuard: P({ hip: -23, lean: 8, shF: 78, elF: 30, shB: -18, elB: 30, fF: [10, 22], fB: [-11, 22], sw: 100, len: 58, mode: 'energy' }),
+  energySlash: P({ hip: -22, lean: 26, shF: 96, elF: 6, shB: -20, elB: 24, fF: [16, 22], fB: [-13, 23], sw: 100, len: 58, mode: 'energy' }),
+  redAerial:   P({ hip: -31, lean: 26, shF: 124, elF: 6, shB: -40, elB: 22, fF: [10, 12], fB: [-8, 15], sw: 124, len: 30, mode: 'katana' })
+};
+
+/* =========================================================================
+   8. EXTRA POSES — plants, charges, upswings
+   ========================================================================= */
+POSES.plantSword = P({ hip: -23, lean: 10, shF: 78, elF: 16, shB: 70, elB: 20,
+  fF: [10, 23], fB: [-11, 23], sw: 4, two: true });
+POSES.charge = P({ hip: -20, lean: 16, head: -4, shF: 96, elF: 8, shB: 88, elB: 12,
+  fF: [12, 20], fB: [-12, 21], sw: 2, two: true });
+POSES.raiseSky = P({ hip: -23, lean: -8, head: -14, shF: 176, elF: -10, shB: 170, elB: -8,
+  fF: [9, 23], fB: [-11, 23], sw: 184, two: true });
+POSES.brace = P({ hip: -19, lean: 12, head: -4, shF: 62, elF: 48, shB: 50, elB: 44,
+  fF: [12, 20], fB: [-12, 21], sw: 150, two: true });
+POSES.upswing = P({ hip: -22, lean: -6, head: -8, shF: 120, elF: 10, shB: 100, elB: 14,
+  fF: [15, 22], fB: [-13, 23], sw: 160, two: true });
+POSES.sidestep = P({ hip: -21, lean: -6, shF: 40, elF: 34, shB: -30, elB: 30,
+  fF: [6, 22], fB: [-13, 22], sw: 60 });
+POSES.flinch = P({ hip: -21, lean: -12, head: -10, shF: 40, elF: 30, shB: -30, elB: 26,
+  fF: [7, 22], fB: [-13, 22], sw: 90 });
+
+/* =========================================================================
+   9. TIMELINE — authored keyframes (character time, seconds)
+   ========================================================================= */
+var HITSTOPS = [
+  { t: 9.02, d: 0.10 }, { t: 28.02, d: 0.12 }, { t: 33.20, d: 0.08 },
+  { t: 58.00, d: 0.10 }, { t: 69.00, d: 0.12 }
+];
+
+function charTime(t){
+  var shift = 0;
+  for (var i = 0; i < HITSTOPS.length; i++){
+    var h = HITSTOPS[i], st = h.t + shift, en = st + h.d;
+    if (t >= en){ shift += h.d; continue; }
+    if (t >= st) return h.t;
+    break;
+  }
+  return t - shift;
+}
+
+function K(t, p, x, face, extra){
+  var k = { t: t, p: p, x: x, face: face };
+  if (extra) for (var q in extra) k[q] = extra[q];
+  return k;
+}
+
+var BLUE = [
+  K(0.00, 'walkA', -196, 1), K(2.00, 'walkA', -182, 1), K(2.60, 'walkB', -164, 1),
+  K(3.20, 'walkA', -148, 1, { sw: 198 }), K(3.60, 'walkB', -138, 1, { sw: 14 }),
+  K(4.00, 'walkA', -126, 1, { sw: 18 }), K(4.60, 'walkB', -110, 1, { sw: 194 }),
+  K(5.20, 'walkA', -94, 1, { sw: 200 }), K(5.80, 'walkB', -78, 1, { sw: 196 }),
+  K(6.40, 'stanceLow', -60, 1, { sw: 40 }), K(6.80, 'crouch', -50, 1),
+  K(7.20, 'stance', -44, 1), K(7.60, 'stanceLow', -38, 1),
+  K(8.00, 'sprintA', -30, 1, { sw: 150 }), K(8.40, 'sprintB', -18, 1, { sw: 176 }),
+  K(8.70, 'windupH', -8, 1), K(8.90, 'swingH', 0, 1), K(9.05, 'followH', 4, 1),
+  K(9.40, 'recoil', 4, 1), K(10.00, 'recoil', 2, 1), K(10.40, 'guard', -2, 1),
+  K(11.00, 'guard', -6, 1), K(11.60, 'guard', -8, 1),
+  K(12.00, 'windupH', -10, 1), K(12.60, 'windupH', -6, 1),
+  K(13.00, 'swingH', 0, 1), K(13.40, 'followH', 4, 1),
+  K(14.00, 'followH', 4, -1), K(14.60, 'guard', 2, -1),
+  K(15.00, 'parry', 0, -1), K(15.40, 'parry', -2, -1), K(15.90, 'stance', 2, -1),
+  K(16.20, 'overhead', 4, -1), K(16.90, 'overhead', 6, -1),
+  K(17.10, 'slamDown', 4, -1), K(17.40, 'followH', 2, -1, { sw: 70 }),
+  K(18.00, 'pullBlade', 0, -1), K(18.60, 'stance', -2, -1),
+  K(19.00, 'guard', -4, -1), K(19.60, 'guard', -4, -1),
+  K(20.00, 'stance', -6, -1), K(20.60, 'stance', -6, -1),
+  K(21.00, 'plantSword', -6, -1), K(21.60, 'charge', -6, -1),
+  K(22.00, 'charge', -6, -1, { len: 50 }), K(22.60, 'charge', -6, -1, { len: 72 }),
+  K(23.00, 'giantRaise', -8, -1, { len: 76 }), K(24.00, 'giantStrain', -8, -1, { len: 76 }),
+  K(24.60, 'giantStrain', -8, -1, { len: 76 }), K(25.20, 'giantRaise', -8, -1, { len: 76 }),
+  K(25.80, 'giantRaise', -6, -1, { len: 76 }),
+  K(26.20, 'giantStrain', -4, -1, { len: 76, sw: 160 }),
+  K(26.90, 'giantDown', -2, -1, { len: 76, sw: 116 }),
+  K(27.60, 'giantDown', -2, -1, { len: 76, sw: 84 }),
+  K(28.00, 'giantDown', 0, -1, { len: 76, sw: 72 }),
+  K(28.60, 'giantDown', 0, -1, { len: 76, sw: 72 }),
+  K(29.40, 'giantDown', 0, -1, { len: 76, sw: 74 }),
+  K(29.90, 'pullBlade', 0, -1, { len: 76 }), K(30.60, 'pullBlade', 0, -1, { len: 76 }),
+  K(31.00, 'brace', -2, -1, { len: 76, sw: 150 }),
+  K(31.70, 'brace', -2, -1, { len: 68, sw: 148 }),
+  K(32.10, 'stanceLow', -2, -1, { len: 58, sw: 132 }),
+  K(32.50, 'guard', -2, -1, { len: 48, sw: 126 }),
+  K(33.00, 'guard', -2, -1, { len: 40, sw: 122 }),
+  K(33.70, 'guard', -2, -1, { len: 38 }), K(34.40, 'stance', -2, -1, { len: 34 }),
+  K(35.00, 'stance', 0, -1), K(35.60, 'stanceLow', 0, -1),
+  K(36.20, 'guard', 0, -1), K(36.60, 'parry', 2, -1), K(37.10, 'parry', 2, -1),
+  K(37.60, 'guard', 2, -1), K(38.00, 'upswing', 4, -1), K(38.60, 'upswing', 6, -1, { sw: 176 }),
+  K(39.00, 'recoil', 6, -1), K(39.40, 'stance', 6, 1),
+  K(40.00, 'raiseSky', 6, 1), K(41.00, 'raiseSky', 6, 1), K(42.00, 'raiseSky', 6, 1),
+  K(43.00, 'stanceLow', 6, 1), K(44.00, 'stanceLow', 6, 1), K(45.00, 'stanceLow', 4, 1),
+  K(46.00, 'stance', 2, 1), K(47.00, 'sprintA', 6, 1), K(47.40, 'sprintB', 14, 1),
+  K(47.70, 'swingH', 22, 1), K(47.90, 'followH', 26, 1), K(48.20, 'guard', 26, 1),
+  K(49.00, 'guard', 26, 1), K(50.00, 'stanceLow', 28, 1),
+  K(51.00, 'stance', 30, 1),
+  K(52.00, 'cleaverLift', 32, 1, { len: 40, mode: 'cleaver' }),
+  K(52.60, 'cleaverLift', 32, 1, { len: 40, mode: 'cleaver' }),
+  K(53.00, 'cleaverLift', 34, 1, { len: 40, mode: 'cleaver' }),
+  K(53.20, 'slamDown', 34, 1, { sw: 84, len: 40, mode: 'cleaver' }),
+  K(53.50, 'giantDown', 34, 1, { sw: 70, len: 40, mode: 'cleaver' }),
+  K(54.00, 'swingH', 32, 1, { sw: 96, len: 40, mode: 'cleaver' }),
+  K(54.30, 'followH', 32, 1, { sw: 52, len: 40, mode: 'cleaver' }),
+  K(54.70, 'followH', 30, 1, { len: 40, mode: 'cleaver' }),
+  K(55.00, 'guard', 30, 1, { len: 40, mode: 'cleaver' }),
+  K(55.60, 'guard', 30, 1, { len: 40, mode: 'cleaver' }),
+  K(56.20, 'guard', 32, 1, { len: 40, mode: 'cleaver' }),
+  K(56.70, 'parry', 34, 1, { sw: 148, len: 40, mode: 'cleaver' }),
+  K(57.10, 'brace', 36, 1, { sw: 150, len: 40, mode: 'cleaver' }),
+  K(58.00, 'recoil', 20, 1, { len: 40, mode: 'cleaver' }),
+  K(58.70, 'stance', 16, 1, { len: 40, mode: 'cleaver' }),
+  K(59.30, 'stanceLow', 14, 1, { len: 44, mode: 'giant' }),
+  K(60.00, 'charge', 14, 1, { len: 58, mode: 'giant' }),
+  K(60.70, 'charge', 14, 1, { len: 76, sw: 4 }),
+  K(61.40, 'giantRaise', 14, 1, { len: 88 }), K(62.00, 'giantRaise', 14, 1, { len: 88 }),
+  K(62.60, 'stanceLow', 12, 1, { len: 88, sw: 150 }),
+  K(63.00, 'sprintA', 8, 1, { len: 88, sw: 176 }), K(63.40, 'sprintB', 2, 1, { len: 88, sw: 184 }),
+  K(63.70, 'giantRaise', 0, 1, { len: 70 }),
+  K(64.00, 'giantDown', 0, 1, { sw: 100, len: 70 }),
+  K(64.70, 'giantDown', 0, 1, { sw: 70, len: 70 }),
+  K(65.00, 'giantDown', 0, 1, { sw: 65, len: 70 }),
+  K(65.40, 'pullBlade', 0, 1, { len: 70 }),
+  K(65.80, 'guard', 2, 1, { len: 60, sw: 140 }),
+  K(66.40, 'upswing', 4, 1, { len: 50, sw: 140 }),
+  K(67.00, 'upswing', 4, 1, { len: 44, sw: 120 }),
+  K(68.00, 'upswing', 4, 1, { len: 40, sw: 116 }),
+  K(69.00, 'guard', 4, 1, { len: 34 }), K(70.00, 'stance', 4, 1, { len: 34 }),
+  K(71.00, 'kneel', 4, 1), K(72.00, 'kneel', 4, 1), K(73.00, 'kneelLook', 4, 1),
+  K(73.60, 'kneelLook', 4, 1), K(74.30, 'kneelLook', 4, 1, { lean: 12 })
+];
+
+var RED = [
+  K(0.00, 'katanaLow', 196, -1, { len: 30, mode: 'katana' }),
+  K(4.00, 'walkA', 182, -1, { len: 30, mode: 'katana' }),
+  K(4.60, 'walkB', 154, -1, { len: 30, mode: 'katana' }),
+  K(5.20, 'walkA', 124, -1, { len: 30, mode: 'katana' }),
+  K(5.60, 'katanaLow', 106, -1, { len: 30, mode: 'katana' }),
+  K(6.00, 'draw', 90, -1, { len: 30, mode: 'katana' }),
+  K(6.40, 'katanaLow', 72, -1, { len: 30, mode: 'katana' }),
+  K(6.80, 'katanaLow', 56, -1, { len: 30, mode: 'katana' }),
+  K(7.20, 'katanaLow', 44, -1, { len: 30, mode: 'katana' }),
+  K(7.60, 'stanceLow', 38, -1, { len: 30, mode: 'katana' }),
+  K(8.00, 'sprintA', 30, -1, { len: 30, mode: 'katana' }),
+  K(8.40, 'sprintB', 26, -1, { len: 30, mode: 'katana' }),
+  K(8.60, 'katanaParry', 20, -1, { len: 30, mode: 'katana' }),
+  K(8.90, 'katanaParry', 14, -1, { len: 30, mode: 'katana' }),
+  K(9.20, 'katanaParry', 12, -1, { len: 30, mode: 'katana' }),
+  K(9.50, 'recoil', 18, -1, { len: 30, mode: 'katana' }),
+  K(10.00, 'recoil', 14, -1, { len: 30, mode: 'katana' }),
+  K(10.40, 'katanaLow', 12, -1, { len: 30, mode: 'katana' }),
+  K(10.80, 'katanaThrust', 12, -1, { len: 30, mode: 'katana' }),
+  K(11.20, 'katanaThrust', 14, -1, { len: 30, mode: 'katana' }),
+  K(11.60, 'katanaThrust', 12, -1, { len: 30, mode: 'katana' }),
+  K(12.00, 'crouch', 14, -1, { len: 30, mode: 'katana' }),
+  K(12.60, 'crouch', 14, -1, { len: 30, mode: 'katana' }),
+  K(12.90, 'slideUnder', 8, -1, { len: 30, mode: 'katana' }),
+  K(13.20, 'slideLow', -8, -1, { len: 30, mode: 'katana' }),
+  K(13.60, 'slideLow', -26, -1, { len: 30, mode: 'katana' }),
+  K(13.90, 'land', -28, -1, { len: 30, mode: 'katana' }),
+  K(14.20, 'katanaLow', -30, -1, { len: 30, mode: 'katana' }),
+  K(14.50, 'katanaSlash', -24, 1, { len: 30, mode: 'katana' }),
+  K(14.80, 'katanaSlash', -16, 1, { len: 30, mode: 'katana' }),
+  K(15.10, 'katanaParry', -18, 1, { len: 30, mode: 'katana' }),
+  K(15.60, 'katanaLow', -26, 1, { len: 30, mode: 'katana' }),
+  K(16.00, 'crouch', -30, 1, { len: 30, mode: 'katana' }),
+  K(16.60, 'crouch', -34, 1, { len: 30, mode: 'katana' }),
+  K(17.00, 'tuck', -42, 1, { len: 30, mode: 'katana', spin: -70 }),
+  K(17.30, 'tuck', -50, 1, { len: 30, mode: 'katana', spin: -170 }),
+  K(17.60, 'land', -56, 1, { len: 30, mode: 'katana', spin: -180 }),
+  K(18.00, 'katanaLow', -56, 1, { len: 30, mode: 'katana' }),
+  K(18.60, 'crouch', -52, 1, { len: 30, mode: 'katana' }),
+  K(19.00, 'jumpUp', -44, 1, { len: 30, mode: 'katana', y: -14 }),
+  K(19.30, 'redAerial', -30, 1, { len: 30, mode: 'katana', y: -24 }),
+  K(19.60, 'katanaSlash', -22, 1, { len: 30, mode: 'katana', y: -10 }),
+  K(20.00, 'land', -24, 1, { len: 30, mode: 'katana' }),
+  K(20.40, 'katanaLow', -26, 1, { len: 30, mode: 'katana' }),
+  K(20.80, 'katanaLow', -30, 1, { len: 30, mode: 'katana' }),
+  K(21.20, 'crouch', -34, 1, { len: 30, mode: 'katana' }),
+  K(22.00, 'crouch', -36, 1, { len: 30, mode: 'katana' }),
+  K(23.00, 'crouch', -38, 1, { len: 30, mode: 'katana' }),
+  K(24.00, 'crouch', -38, 1, { len: 30, mode: 'katana' }),
+  K(25.00, 'crouch', -40, 1, { len: 30, mode: 'katana' }),
+  K(26.00, 'crouch', -44, 1, { len: 30, mode: 'katana' }),
+  K(26.90, 'slideLow', -52, 1, { len: 30, mode: 'katana' }),
+  K(27.20, 'sprintA', -62, 1, { len: 30, mode: 'katana' }),
+  K(27.60, 'sprintB', -74, 1, { len: 30, mode: 'katana' }),
+  K(28.00, 'land', -80, 1, { len: 30, mode: 'katana' }),
+  K(28.60, 'land', -84, 1, { len: 30, mode: 'katana' }),
+  K(29.20, 'slideLow', -90, 1, { len: 30, mode: 'katana' }),
+  K(30.00, 'land', -96, 1, { len: 30, mode: 'katana' }),
+  K(30.40, 'stanceLow', -98, 1, { len: 30, mode: 'katana' }),
+  K(31.00, 'sprintA', -90, 1, { len: 30, mode: 'katana' }),
+  K(31.60, 'sprintB', -70, 1, { len: 30, mode: 'katana' }),
+  K(32.00, 'jumpUp', -56, 1, { len: 30, mode: 'katana', y: -10 }),
+  K(32.40, 'redAerial', -40, 1, { len: 30, mode: 'katana', y: -28 }),
+  K(32.90, 'redAerial', -26, 1, { len: 30, mode: 'katana', y: -32 }),
+  K(33.20, 'katanaSlash', -20, 1, { len: 30, mode: 'katana', y: -26 }),
+  K(33.60, 'tuck', -16, 1, { len: 30, mode: 'katana', y: -14, spin: 60 }),
+  K(34.00, 'land', -22, 1, { len: 30, mode: 'katana' }),
+  K(34.40, 'katanaLow', -24, 1, { len: 30, mode: 'katana' }),
+  K(35.00, 'dualIdle', -26, 1, { len: 24, mode: 'dual' }),
+  K(35.60, 'dualCharge', -30, 1, { len: 24, mode: 'dual' }),
+  K(36.00, 'dualSlash', -18, 1, { len: 24, mode: 'dual' }),
+  K(36.40, 'dualSlash', -10, 1, { len: 24, mode: 'dual' }),
+  K(36.80, 'dualSlash', -12, 1, { len: 24, mode: 'dual' }),
+  K(37.10, 'katanaParry', -12, 1, { len: 24, mode: 'dual' }),
+  K(37.50, 'dualCharge', -14, 1, { len: 24, mode: 'dual' }),
+  K(38.00, 'jumpUp', -20, 1, { len: 24, mode: 'dual', y: -12 }),
+  K(38.40, 'tuck', -10, 1, { len: 24, mode: 'dual', y: -32, spin: -120 }),
+  K(38.80, 'tuck', 6, 1, { len: 24, mode: 'dual', y: -36, spin: -260 }),
+  K(39.20, 'land', 18, -1, { len: 24, mode: 'dual', y: -4, spin: -360 }),
+  K(39.50, 'crouch', 22, -1, { len: 24, mode: 'dual' }),
+  K(40.00, 'katanaLow', 26, -1, { len: 24, mode: 'dual' }),
+  K(41.00, 'katanaLow', 28, -1, { len: 24, mode: 'dual' }),
+  K(42.00, 'katanaLow', 30, -1, { len: 24, mode: 'dual' }),
+  K(43.00, 'sprintA', 42, -1, { len: 24, mode: 'dual' }),
+  K(43.50, 'sprintB', 48, -1, { len: 24, mode: 'dual' }),
+  K(44.00, 'jumpUp', 36, -1, { len: 24, mode: 'dual', y: -14 }),
+  K(44.40, 'land', 30, -1, { len: 24, mode: 'dual' }),
+  K(45.00, 'katanaLow', 32, -1, { len: 24, mode: 'dual' }),
+  K(45.40, 'tuck', 38, -1, { len: 24, mode: 'dual', spin: -90, y: -8 }),
+  K(45.60, 'tuck', 44, -1, { len: 24, mode: 'dual', spin: -180, y: -6 }),
+  K(46.00, 'land', 48, -1, { len: 24, mode: 'dual' }),
+  K(46.40, 'crouch', 50, -1, { len: 24, mode: 'dual' }),
+  K(47.00, 'katanaParry', 46, -1, { len: 24, mode: 'dual' }),
+  K(47.60, 'katanaParry', 40, -1, { len: 24, mode: 'dual' }),
+  K(48.00, 'katanaLow', 52, -1, { len: 24, mode: 'dual' }),
+  K(48.60, 'crouch', 52, -1, { len: 24, mode: 'dual' }),
+  K(49.00, 'jumpUp', 50, -1, { len: 24, mode: 'dual', y: -18 }),
+  K(49.60, 'jumpUp', 46, -1, { len: 24, mode: 'dual', y: -46 }),
+  K(50.00, 'dualSlash', 44, -1, { len: 24, mode: 'dual', y: -60, sw: 150 }),
+  K(50.30, 'dualSlash', 44, -1, { len: 24, mode: 'dual', y: -62, sw: 70 }),
+  K(50.70, 'tuck', 46, -1, { len: 24, mode: 'dual', y: -50, spin: -40 }),
+  K(51.00, 'land', 52, -1, { len: 24, mode: 'dual', y: -8 }),
+  K(51.60, 'stanceLow', 54, -1, { len: 24, mode: 'dual' }),
+  K(52.00, 'dualIdle', 54, -1, { len: 24, mode: 'dual' }),
+  K(52.60, 'dualIdle', 54, -1, { len: 24, mode: 'dual' }),
+  K(53.00, 'sidestep', 62, -1, { len: 24, mode: 'dual' }),
+  K(53.40, 'sidestep', 66, -1, { len: 24, mode: 'dual' }),
+  K(53.80, 'sprintA', 58, -1, { len: 24, mode: 'dual' }),
+  K(54.20, 'katanaSlash', 46, -1, { len: 24, mode: 'dual' }),
+  K(54.60, 'tuck', 52, -1, { len: 24, mode: 'dual', y: -26, spin: 120 }),
+  K(55.00, 'land', 58, -1, { len: 24, mode: 'dual', spin: 180 }),
+  K(55.40, 'stance', 60, -1, { len: 24, mode: 'dual' }),
+  K(55.80, 'dualCharge', 58, -1, { len: 40, mode: 'energy' }),
+  K(56.00, 'energySlash', 52, -1, { len: 40, mode: 'energy' }),
+  K(56.60, 'energySlash', 44, -1, { len: 58, mode: 'energy' }),
+  K(57.00, 'energyGuard', 44, -1, { len: 58, mode: 'energy' }),
+  K(57.60, 'energyGuard', 42, -1, { len: 58, mode: 'energy' }),
+  K(58.00, 'recoil', 48, -1, { len: 58, mode: 'energy' }),
+  K(58.70, 'stance', 54, -1, { len: 58, mode: 'energy' }),
+  K(59.30, 'stanceLow', 58, -1, { len: 58, mode: 'energy' }),
+  K(60.00, 'energyGuard', 56, -1, { len: 58, mode: 'energy' }),
+  K(61.00, 'energyGuard', 54, -1, { len: 58, mode: 'energy' }),
+  K(62.00, 'stanceLow', 50, -1, { len: 58, mode: 'energy' }),
+  K(62.60, 'stanceLow', 48, -1, { len: 58, mode: 'energy' }),
+  K(63.00, 'sprintA', 40, -1, { len: 58, mode: 'energy' }),
+  K(63.40, 'sprintB', 32, -1, { len: 58, mode: 'energy' }),
+  K(63.80, 'crouch', 30, -1, { len: 58, mode: 'energy' }),
+  K(64.10, 'slideUnder', 26, -1, { len: 58, mode: 'energy', sw: 200 }),
+  K(64.60, 'slideLow', 22, -1, { len: 58, mode: 'energy' }),
+  K(65.00, 'slideLow', 18, -1, { len: 58, mode: 'energy' }),
+  K(65.40, 'land', 18, -1, { len: 40, mode: 'energy' }),
+  K(65.80, 'katanaLow', 18, -1, { len: 34, mode: 'energy' }),
+  K(66.00, 'crouch', 18, -1, { len: 30, mode: 'katana' }),
+  K(66.40, 'jumpUp', 16, -1, { len: 30, mode: 'katana', y: -20 }),
+  K(66.70, 'redAerial', 14, -1, { len: 30, mode: 'katana', y: -36 }),
+  K(67.00, 'katanaSlash', 14, -1, { len: 30, mode: 'katana', y: -34, sw: 70 }),
+  K(67.20, 'katanaSlash', 14, -1, { len: 30, mode: 'katana', y: -30, sw: 70 }),
+  K(68.00, 'katanaSlash', 14, -1, { len: 30, mode: 'katana', y: -18, sw: 76 }),
+  K(68.60, 'land', 16, -1, { len: 30, mode: 'katana' }),
+  K(69.00, 'stanceLow', 16, -1, { len: 30, mode: 'katana' }),
+  K(70.00, 'stance', 16, -1, { len: 30, mode: 'katana' }),
+  K(71.00, 'exhausted', 16, -1, { len: 30, mode: 'katana' }),
+  K(72.00, 'exhausted', 16, -1, { len: 30, mode: 'katana' }),
+  K(73.00, 'acknowledge', 16, -1, { len: 30, mode: 'katana' }),
+  K(74.30, 'acknowledge', 16, -1, { len: 30, mode: 'katana' })
+];
+
+/* =========================================================================
+   10. TRACK RESOLUTION AND SAMPLING
+   ========================================================================= */
+function resolveTrack(tr){
+  var out = [], prev = null, i, q;
+  for (i = 0; i < tr.length; i++){
+    var k = tr[i], base = POSES[k.p] || POSES.stance, p = {};
+    for (q in base) p[q] = base[q];
+    p.fF = base.fF.slice(); p.fB = base.fB.slice();
+    if (prev){ p.len = prev.p.len; p.mode = prev.p.mode; }
+    if (k.sw !== undefined) p.sw = k.sw;
+    if (k.hip !== undefined) p.hip = k.hip;
+    if (k.len !== undefined) p.len = k.len;
+    if (k.mode !== undefined) p.mode = k.mode;
+    if (k.two !== undefined) p.two = k.two;
+    if (k.lean !== undefined) p.lean = k.lean;
+    if (k.spin !== undefined) p.spin = k.spin;
+    var hipY = p.hip + (k.y || 0);
+    var node = {
+      t: k.t, name: k.p, p: p, x: k.x, face: k.face, yOff: k.y || 0, hipY: hipY,
+      footF: { x: k.x + p.fF[0] * k.face, y: hipY + p.fF[1] },
+      footB: { x: k.x + p.fB[0] * k.face, y: hipY + p.fB[1] }
+    };
+    out.push(node);
+    prev = node;
+  }
+  return out;
+}
+
+function nodeState(a, b, u){
+  var pa = a.p, pb = b.p, p = {};
+  p.hip = lerp(pa.hip, pb.hip, u);
+  p.lean = lerp(pa.lean, pb.lean, u);
+  p.head = lerp(pa.head, pb.head, u);
+  p.spin = lerp(pa.spin, pb.spin, u);
+  p.shF = lerp(pa.shF, pb.shF, u);
+  p.elF = lerp(pa.elF, pb.elF, u);
+  p.shB = lerp(pa.shB, pb.shB, u);
+  p.elB = lerp(pa.elB, pb.elB, u);
+  p.sw = lerp(pa.sw, pb.sw, u);
+  p.len = lerp(pa.len, pb.len, u);
+  p.mode = a.p.mode;
+  p.two = a.p.two;
+  p.fF = a.p.fF; p.fB = a.p.fB;
+  return {
+    pose: p, x: lerp(a.x, b.x, u), yOff: lerp(a.yOff, b.yOff, u),
+    face: a.face, hipY: lerp(a.hipY, b.hipY, u),
+    footF: { x: lerp(a.footF.x, b.footF.x, u), y: lerp(a.footF.y, b.footF.y, u) },
+    footB: { x: lerp(a.footB.x, b.footB.x, u), y: lerp(a.footB.y, b.footB.y, u) },
+    speed: (b.x - a.x) / Math.max(0.0001, b.t - a.t)
+  };
+}
+
+function sampleTrack(tr, t){
+  var n = tr.length;
+  if (t <= tr[0].t) return nodeState(tr[0], tr[0], 0);
+  if (t >= tr[n - 1].t) return nodeState(tr[n - 1], tr[n - 1], 0);
+  var lo = 0, hi = n - 1;
+  while (hi - lo > 1){
+    var m = (lo + hi) >> 1;
+    if (tr[m].t <= t) lo = m; else hi = m;
+  }
+  var a = tr[lo], b = tr[hi];
+  var u = (t - a.t) / Math.max(0.0001, b.t - a.t);
+  return nodeState(a, b, smooth(clamp(u, 0, 1)));
+}
+
+var TR_BLUE = resolveTrack(BLUE);
+var TR_RED = resolveTrack(RED);
+
+/* =========================================================================
+   11. SKELETON CONSTRUCTION
+   ========================================================================= */
+function rotateSkeleton(sk, origin, ang){
+  var c = Math.cos(ang), s = Math.sin(ang);
+  var keys = ['top', 'neck', 'head', 'shF', 'shB', 'elbowF', 'hand', 'elbowB', 'handB',
+              'kneeF', 'footF', 'kneeB', 'footB', 'hilt', 'tip'];
+  for (var i = 0; i < keys.length; i++){
+    var q = sk[keys[i]];
+    var dx = q.x - origin.x, dy = q.y - origin.y;
+    q.x = origin.x + dx * c - dy * s;
+    q.y = origin.y + dx * s + dy * c;
+  }
+  var ndx = sk.dir.x * c - sk.dir.y * s, ndy = sk.dir.x * s + sk.dir.y * c;
+  sk.dir = { x: ndx, y: ndy };
+}
+
+function buildSkeleton(st){
+  var p = st.pose, face = st.face;
+  var hip = { x: st.x, y: st.hipY };
+  var lean = p.lean * Math.PI / 180;
+  var tx = Math.sin(lean) * face, ty = -Math.cos(lean);
+  var top = { x: hip.x + tx * D.torso, y: hip.y + ty * D.torso };
+  var ha = p.head * Math.PI / 180;
+  var neck = { x: top.x + tx * 2, y: top.y + ty * 2 };
+  var head = { x: top.x + tx * (D.neck + D.head) + Math.sin(ha) * face * 2,
+               y: top.y + ty * (D.neck + D.head) + Math.cos(ha) * 2 };
+  var shF = { x: top.x + face * 1.4, y: top.y + 1.0 };
+  var shB = { x: top.x - face * 1.4, y: top.y + 0.6 };
+  var af = armFK(shF, p.shF, p.elF, face);
+  var hilt = af.wrist;
+  var swA = p.sw * Math.PI / 180;
+  var dir = { x: Math.sin(swA) * face, y: Math.cos(swA) };
+  var tip = { x: hilt.x + dir.x * p.len, y: hilt.y + dir.y * p.len };
+  var bEl, bHand;
+  if (p.two){
+    bHand = { x: hilt.x - dir.x * 3.2, y: hilt.y - dir.y * 3.2 };
+    bEl = twoBone(shB, bHand, D.upper, D.fore, face, -1).joint;
+  } else {
+    var ab = armFK(shB, p.shB, p.elB, face);
+    bEl = ab.elbow; bHand = ab.wrist;
+  }
+  var footF = { x: st.footF.x - hip.x, y: st.footF.y - hip.y };
+  var footB = { x: st.footB.x - hip.x, y: st.footB.y - hip.y };
+  var fl = twoBone(hip, footF, D.thigh, D.shin, face, 1);
+  var bl = twoBone(hip, footB, D.thigh, D.shin, face, 1);
+  var sk = {
+    hip: hip, top: top, neck: neck, head: head, shF: shF, shB: shB,
+    elbowF: af.elbow, hand: af.wrist, elbowB: bEl, handB: bHand,
+    kneeF: { x: hip.x + fl.joint.x, y: hip.y + fl.joint.y },
+    footF: { x: hip.x + fl.end.x, y: hip.y + fl.end.y },
+    kneeB: { x: hip.x + bl.joint.x, y: hip.y + bl.joint.y },
+    footB: { x: hip.x + bl.end.x, y: hip.y + bl.end.y },
+    hilt: hilt, tip: tip, dir: dir, pose: p, face: face, swA: swA, speed: st.speed
+  };
+  if (p.spin) rotateSkeleton(sk, hip, p.spin * Math.PI / 180);
+  return sk;
+}
+
+/* =========================================================================
+   12. FIGHTER DRAWING
+   ========================================================================= */
+function limbDraw(a, b, c, wa, wb, col){
+  var A = SP(a), B = SP(b), Cc = SP(c);
+  quad(A[0], A[1], B[0], B[1], th(wa), col);
+  quad(B[0], B[1], Cc[0], Cc[1], th(wb), col);
+  disc(B[0], B[1], Math.max(1, th(wa) * 0.5), col);
+  disc(Cc[0], Cc[1], Math.max(1, th(wb) * 0.5), col);
+}
+
+function drawScarf(sk, pal, t, seed, vx){
+  var face = sk.face;
+  var n = 7, prev = { x: sk.neck.x - face * 1.2, y: sk.neck.y + 0.5 };
+  var w0 = Math.max(1, th(3.6));
+  var pull = clamp(Math.abs(vx) * 0.016, 0, 5);
+  for (var i = 1; i <= n; i++){
+    var sway = Math.sin(t * 4.6 + i * 0.78 + seed) * (1.0 + i * 0.62);
+    var stretch = 3.4 + pull * 0.75;
+    var px2 = sk.neck.x - face * (i * stretch) + (i === n ? face * 1.2 : 0);
+    var py2 = sk.neck.y + i * 0.55 + sway * 0.85 - Math.min(4, pull * 1.1);
+    var cur = { x: px2, y: py2 };
+    var a = SP(prev), b = SP(cur);
+    var w = Math.max(1, Math.round(w0 * (1 - (i - 1) / (n + 1.5))));
+    quad(a[0], a[1], b[0], b[1], w, i >= n - 1 ? pal.glow : (i > 3 ? pal.scarf : pal.dark));
+    prev = cur;
+  }
+  var k = SP({ x: sk.neck.x, y: sk.neck.y });
+  disc(k[0], k[1], Math.max(1, th(2.6)), pal.scarf);
+}
+
+function drawHead(sk, col, colD){
+  var c = SP(sk.head), r = Math.max(2, Math.round(3.9 * cam.z));
+  var x = c[0], y = c[1], j;
+  var nk = SP(sk.neck);
+  line(nk[0], nk[1], x, y + r, colD, Math.max(1, th(1.7)));
+  hline(y - r, x - r + 1, x + r - 1, col);
+  for (j = -r + 1; j <= r - 1; j++) hline(y + j, x - r, x + r, col);
+  hline(y + r, x - r + 1, x + r - 1, col);
+  vline(x - Math.round(sk.face) * r, y - r + 2, y + r - 2, colD);
+  px(x + sk.face * (r - 1), y - r + 1, colD);
+}
+
+function drawWeapon(sk, pal, style){
+  var p = sk.pose;
+  var h = SP(sk.hilt), tp = SP(sk.tip);
+  var mode = p.mode;
+  var wpx = Math.max(1, th(swordWidth(mode)));
+  var col = style.flat || (mode === 'energy' ? C.white : C.bone);
+  var edge = style.flat || (mode === 'energy' ? pal.glow : C.boneD);
+  var dxs = tp[0] - h[0], dys = tp[1] - h[1];
+  var sl = Math.hypot(dxs, dys) || 1;
+  var nx = -dys / sl * wpx * 0.5, ny = dxs / sl * wpx * 0.5;
+  var g0 = SP({ x: sk.hilt.x - sk.dir.x * 4.5, y: sk.hilt.y - sk.dir.y * 4.5 });
+  quad(g0[0], g0[1], h[0], h[1], Math.max(1, th(2.0)), style.flat || C.limbD2);
+  if (!style.flat){
+    var gw = mode === 'giant' ? 9 : (mode === 'cleaver' ? 7 : 3.6);
+    var gx = Math.max(1, Math.round(gw * cam.z * 0.5));
+    line(h[0] - nx / wpx * gx * 2, h[1] - ny / wpx * gx * 2,
+         h[0] + nx / wpx * gx * 2, h[1] + ny / wpx * gx * 2,
+         C.limbD, Math.max(1, Math.round(1.6 * cam.z)));
+    disc(g0[0], g0[1], Math.max(1, Math.round(1.1 * cam.z)), C.limbD);
+  }
+  var taper = (mode === 'katana' || mode === 'dual' || mode === 'energy') ? 0.9 : 0.82;
+  var mid = SP({ x: sk.hilt.x + sk.dir.x * p.len * taper, y: sk.hilt.y + sk.dir.y * p.len * taper });
+  quad(h[0], h[1], mid[0], mid[1], wpx, col);
+  poly([[mid[0] + nx, mid[1] + ny], [mid[0] - nx, mid[1] - ny], [tp[0], tp[1]]], col);
+  if (!style.flat){
+    line(h[0] - nx, h[1] - ny, mid[0] - nx, mid[1] - ny, C.limbD, 1);
+    if (wpx >= 4 && (mode === 'giant' || mode === 'cleaver' || mode === 'great')){
+      var steps = Math.round(p.len * 0.5);
+      for (var i = 2; i < steps; i++){
+        var u = i / steps;
+        var lx = sk.hilt.x + sk.dir.x * p.len * u, ly = sk.hilt.y + sk.dir.y * p.len * u;
+        var side = (i % 3 === 0) ? 1 : -1;
+        var perp2 = { x: -sk.dir.y, y: sk.dir.x };
+        var s1 = SP({ x: lx + perp2.x * wpx * 0.2 * side, y: ly + perp2.y * wpx * 0.2 * side });
+        var s2 = SP({ x: lx + perp2.x * wpx * 0.48 * side, y: ly + perp2.y * wpx * 0.48 * side });
+        line(s1[0], s1[1], s2[0], s2[1], edge, 1);
+      }
+    }
+    if (mode === 'energy'){
+      var e0 = SP({ x: sk.hilt.x + sk.dir.x * p.len * 0.25, y: sk.hilt.y + sk.dir.y * p.len * 0.25 });
+      line(e0[0], e0[1], tp[0], tp[1], pal.glow, Math.max(1, th(1.1)));
+    }
+  }
+}
+
+function swordWidth(mode){
+  if (mode === 'giant') return 9;
+  if (mode === 'cleaver') return 6.5;
+  if (mode === 'katana') return 1.9;
+  if (mode === 'dual') return 1.7;
+  if (mode === 'energy') return 2.6;
+  return 3.4;
+}
+
+function drawFighter(sk, pal, style){
+  style = style || {};
+  var t = style.t || 0;
+  var body = style.flat || C.bone;
+  var bodyD = style.flat || C.boneD;
+  var back = style.flat || C.limbD2;
+  var back2 = style.flat || C.limbD;
+  if (!style.flat) drawScarf(sk, pal, t, style.seed || 0, sk.speed || 0);
+  limbDraw(sk.shB, sk.elbowB, sk.handB, 2.0, 1.7, back);
+  limbDraw(sk.hip, sk.kneeB, sk.footB, 2.6, 2.1, back2);
+  var H = SP(sk.hip), T = SP(sk.top);
+  var shf = SP(sk.shF), shb = SP(sk.shB);
+  quad(H[0], H[1], T[0], T[1], Math.max(2, th(6.2)), body);
+  disc(shf[0], shf[1], Math.max(1, th(2.1)), body);
+  disc(shb[0], shb[1], Math.max(1, th(2.1)), back2);
+  disc(H[0], H[1], Math.max(1, th(2.4)), body);
+  var nx = -(T[1] - H[1]), ny = (T[0] - H[0]);
+  var nl = Math.hypot(nx, ny) || 1;
+  nx = nx / nl * th(2.2); ny = ny / nl * th(2.2);
+  line(H[0] - nx, H[1] - ny, T[0] - nx, T[1] - ny, bodyD, Math.max(1, th(1.2)));
+  limbDraw(sk.hip, sk.kneeF, sk.footF, 3.0, 2.3, body);
+  if (!style.flat){
+    var b0 = SP({ x: sk.hip.x - sk.face * 2.4, y: sk.hip.y });
+    var b1 = SP({ x: sk.hip.x + sk.face * 2.4, y: sk.hip.y - 0.6 });
+    quad(b0[0], b0[1], b1[0], b1[1], Math.max(1, th(2.6)), pal.scarf);
+  }
+  drawHead(sk, body, bodyD);
+  limbDraw(sk.shF, sk.elbowF, sk.hand, 2.2, 1.8, body);
+  drawWeapon(sk, pal, style);
+  if (!style.flat){
+    var hn = SP(sk.hand);
+    disc(hn[0], hn[1], Math.max(1, th(1.5)), C.bone);
+  }
+}
+
+function drawShadow(sk, scale){
+  var gy = SY(GROUND);
+  var x = SX(sk.hip.x);
+  var h = clamp((gy - SY(sk.hip.y)) / 60, 0.2, 1.3);
+  var r = Math.round(9 * cam.z * h * (scale || 1));
+  for (var j = 0; j < 3; j++){
+    hline(gy + 1 + j, x - r + j, x + r - j, j === 0 ? C.crater2 : C.crater);
+  }
+}
+
+/* =========================================================================
+   13. EVENTS — one table for visuals, damage and audio
+   ========================================================================= */
+var EVENTS = [], CRATERS = [], METEORS = [], CLASHES = [];
+
+function panOf(x){ return clamp(x / 95, -1, 1); }
+
+function buildEvents(){
+  var raw = [];
+  function E(type, t, x, y, ex){
+    var e = { type: type, t: Math.round(t * 1000) / 1000, x: x, y: y === undefined ? 0 : y };
+    if (ex) for (var k in ex) e[k] = ex[k];
+    raw.push(e);
+    return e;
+  }
+  function auto(tr, heavy){
+    for (var i = 0; i < tr.length; i++){
+      var n = tr[i], prev = tr[i - 1], nm = n.name;
+      if (/^(walkA|walkB|sprintA|sprintB)$/.test(nm) && n.t > 1.9){
+        E(heavy ? 'stepH' : 'step', n.t, n.x, 0, { heavy: heavy });
+      } else if (nm === 'jumpUp'){
+        E('jump', n.t, n.x, 0, { heavy: heavy });
+      } else if (nm === 'land'){
+        E('land', n.t, n.x, 0, { heavy: heavy });
+      } else if (nm === 'tuck' && (!prev || prev.name !== 'tuck')){
+        E('roll', n.t, n.x, 0, {});
+      } else if (/^slide/.test(nm) && (!prev || !/^slide/.test(prev.name))){
+        E('slide', n.t, n.x, 0, {});
+      } else if (nm === 'draw'){
+        E('draw', n.t, n.x, 0, {});
+      }
+    }
+  }
+  auto(TR_BLUE, true);
+  auto(TR_RED, false);
+
+  E('scrape', 3.60, -138, 0, {});
+  E('windup', 8.62, -8, 0, {});
+  E('clash', 9.00, 0, -28, { mag: 1.0, shake: 1.6 });
+  E('parry', 11.10, -3, -30, { mag: 0.5 });
+  E('slashH', 13.00, -2, -24, { mag: 0.8 });
+  E('slashL', 14.55, -20, -26, { mag: 0.5 });
+  E('clash', 15.05, -8, -28, { mag: 0.9, shake: 1.2 });
+  E('windup', 16.20, 2, 0, { deep: true });
+  E('impact', 17.35, -30, 0, { cr: 8, mag: 0.8, shake: 1.4 });
+  E('scrape', 18.05, -2, 0, {});
+  E('clash', 19.58, -14, -34, { mag: 0.7 });
+  E('land', 20.02, -2, 0, { heavy: true });
+  E('charge', 21.00, -6, 0, { dur: 1.6 });
+  E('transform', 22.00, -6, 0, { stage: 1, len: 74 });
+  E('transform', 22.90, -8, 0, { stage: 2, len: 76 });
+  E('strain', 24.00, -8, 0, {});
+  E('charge', 25.20, -8, 0, { dur: 0.9, deep: true });
+  E('slashGiant', 26.20, -6, 0, { mag: 1.0 });
+  E('dash', 27.10, -60, 0, {});
+  E('impact', 28.02, -70, 0, { cr: 19, mag: 1.4, shake: 3.2, big: true });
+  E('shock', 29.05, -70, 0, { r: 58 });
+  E('slide', 29.20, -90, 0, {});
+  E('jump', 32.00, -56, 0, {});
+  E('clash', 33.20, -16, -40, { mag: 1.1, shake: 2.0 });
+  E('land', 34.02, -22, 0, {});
+  E('transform', 34.20, -2, 0, { stage: 3, len: 38 });
+  E('chime', 35.00, -26, 0, {});
+  E('chime', 35.20, -26, 0, {});
+  E('slashL', 35.95, -22, -30, { mag: 0.6 });
+  E('clash', 36.42, -6, -28, { mag: 0.8 });
+  E('clash', 36.78, -4, -24, { mag: 0.7 });
+  E('slashM', 38.05, 0, -26, { mag: 0.8 });
+  E('flip', 38.60, -6, -30, {});
+  E('land', 39.25, 18, 0, {});
+  E('hum', 40.05, 6, 0, { dur: 4.0 });
+  E('rumble', 41.60, 0, 0, { dur: 2.4 });
+  E('meteorFall', 42.40, 14, 0, { dur: 1.2 });
+  E('dash', 43.10, 40, 0, {});
+  E('impact', 43.60, 14, 0, { cr: 13, mag: 1.1, shake: 2.6 });
+  E('jump', 44.00, 36, 0, {});
+  E('land', 44.45, 30, 0, {});
+  E('meteorFall', 45.00, 32, 0, { dur: 0.8 });
+  E('impact', 45.80, 32, 0, { cr: 11, mag: 1.0, shake: 2.2 });
+  E('crack', 46.00, 44, 0, { pillar: true });
+  E('rubble', 46.05, 44, 0, { dur: 1.0 });
+  E('clash', 47.65, 34, -30, { mag: 1.0, shake: 1.4 });
+  E('meteorFall', 48.00, 44, 0, { dur: 2.0, huge: true });
+  E('jump', 49.05, 50, 0, {});
+  E('ultSlash', 50.02, 44, -60, { mag: 1.6, shake: 2.4 });
+  E('crack', 50.10, 44, -58, { huge: true });
+  E('rubble', 50.35, 44, 0, { dur: 1.4 });
+  E('land', 51.08, 52, 0, {});
+  E('transform', 52.05, 32, 0, { stage: 4, len: 40 });
+  E('slashM', 53.10, 34, -20, { mag: 0.9 });
+  E('impact', 53.22, 30, 0, { cr: 12, mag: 1.1, shake: 2.4 });
+  E('dash', 53.55, 66, 0, {});
+  E('slashL', 54.20, 48, -26, { mag: 0.7 });
+  E('flip', 54.60, 54, -24, {});
+  E('transform', 55.05, 58, 0, { stage: 5, len: 58 });
+  E('clash', 56.05, 40, -30, { mag: 1.1, shake: 1.8 });
+  E('grind', 57.10, 38, -26, { dur: 0.9 });
+  E('shock', 58.00, 36, 0, { r: 40, mag: 1.0, shake: 2.6 });
+  E('charge', 60.05, 14, 0, { dur: 2.0, deep: true });
+  E('hum', 61.10, 50, 0, { dur: 1.4, high: true });
+  E('slashGiant', 64.00, 4, 0, { mag: 1.2 });
+  E('slide', 64.20, 26, 0, {});
+  E('impact', 65.00, 56, 0, { cr: 16, mag: 1.3, shake: 3.0, big: true });
+  E('shock', 65.40, 56, 0, { r: 48 });
+  E('jump', 66.40, 16, 0, {});
+  E('clash', 67.05, 14, -40, { mag: 1.5, shake: 2.8 });
+  E('shock', 69.00, 14, 0, { r: 120, mag: 1.8, shake: 3.6, flash: true });
+  E('rubble', 69.05, 8, 0, { dur: 1.6 });
+  E('land', 71.02, 4, 0, { heavy: true });
+  E('cloth', 72.05, 16, 0, {});
+  E('endTone', 71.60, 10, 0, { dur: 2.6 });
+  E('wind', 0, 0, 0, { dur: 74 });
+
+  raw.sort(function(a, b){ return a.t - b.t || (a.type < b.type ? -1 : 1); });
+  EVENTS = [];
+  for (var i = 0; i < raw.length; i++){
+    var e = raw[i];
+    e.id = i + 1;
+    e.pan = panOf(e.x);
+    e.seed = hash32(e.id, 1337);
+    EVENTS.push(e);
+  }
+  CRATERS = [];
+  for (i = 0; i < EVENTS.length; i++) if (EVENTS[i].cr) CRATERS.push(EVENTS[i]);
+
+  METEORS = [
+    { t0: 42.40, t1: 43.60, x: 14, size: 6, y1: -10, impact: true },
+    { t0: 45.00, t1: 45.80, x: 32, size: 5, y1: -10, impact: true },
+    { t0: 48.00, t1: 50.02, x: 44, size: 13, y1: -58, split: true }
+  ];
+
+  CLASHES = [];
+  for (i = 0; i < EVENTS.length; i++){
+    var ev = EVENTS[i];
+    if (ev.type !== 'clash' && ev.type !== 'parry' && ev.type !== 'ultSlash') continue;
+    var bs = buildSkeleton(sampleTrack(TR_BLUE, ev.t));
+    var rs = buildSkeleton(sampleTrack(TR_RED, ev.t));
+    var a0 = bs.hilt, a1 = bs.tip, b0 = rs.hilt, b1 = rs.tip;
+    var cp = closestPoints(a0, a1, b0, b1);
+    var useBlades = cp.d < 46;
+    CLASHES.push({
+      id: ev.id, t: ev.t, type: ev.type,
+      x: useBlades ? cp.x : ev.x, y: useBlades ? cp.y : ev.y,
+      bx: bs.hilt.x, by: bs.hilt.y, btx: bs.tip.x, bty: bs.tip.y,
+      rx: rs.hilt.x, ry: rs.hilt.y, rtx: rs.tip.x, rty: rs.tip.y,
+      mag: ev.mag || 1, d: cp.d
+    });
+  }
+}
+
+function closestPoints(a0, a1, b0, b1){
+  var d1x = a1.x - a0.x, d1y = a1.y - a0.y;
+  var d2x = b1.x - b0.x, d2y = b1.y - b0.y;
+  var rx = a0.x - b0.x, ry = a0.y - b0.y;
+  var a = d1x * d1x + d1y * d1y;
+  var e = d2x * d2x + d2y * d2y;
+  var f = d2x * rx + d2y * ry;
+  var s, t;
+  if (a <= 1e-6 && e <= 1e-6) return { x: (a0.x + b0.x) / 2, y: (a0.y + b0.y) / 2, d: 0 };
+  if (a <= 1e-6){ s = 0; t = clamp(f / e, 0, 1); }
+  else {
+    var c = d1x * rx + d1y * ry;
+    if (e <= 1e-6){ t = 0; s = clamp(-c / a, 0, 1); }
+    else {
+      var b = d1x * d2x + d1y * d2y;
+      var den = a * e - b * b;
+      s = den !== 0 ? clamp((b * f - c * e) / den, 0, 1) : 0;
+      t = (b * s + f) / e;
+      if (t < 0){ t = 0; s = clamp(-c / a, 0, 1); }
+      else if (t > 1){ t = 1; s = clamp((b - c) / a, 0, 1); }
+    }
+  }
+  var px1 = a0.x + d1x * s, py1 = a0.y + d1y * s;
+  var px2 = b0.x + d2x * t, py2 = b0.y + d2y * t;
+  return { x: (px1 + px2) / 2, y: (py1 + py2) / 2, d: Math.hypot(px1 - px2, py1 - py2) };
+}
+
+buildEvents();
+
+/* =========================================================================
+   14. CAMERA KEYS
+   ========================================================================= */
+var CAMK = [
+  [0.0, 0, -62, 1.00], [1.4, 0, -44, 1.00], [2.4, 0, -28, 1.00],
+  [5.0, 0, -28, 1.00], [7.2, 0, -30, 1.42], [7.9, 0, -29, 1.02],
+  [9.0, 0, -31, 1.12], [10.2, 0, -29, 1.00], [13.2, -8, -29, 1.18],
+  [14.6, -12, -29, 1.08], [16.8, -16, -30, 1.14], [17.4, -22, -30, 1.04],
+  [19.6, -16, -30, 1.06], [21.0, -14, -30, 1.10], [23.0, -22, -30, 0.72],
+  [26.0, -22, -30, 0.70], [28.0, -36, -30, 0.66], [29.6, -46, -30, 0.62],
+  [31.0, -52, -30, 0.60], [32.0, -30, -31, 0.70], [33.2, -16, -32, 0.86],
+  [35.0, -12, -30, 1.00], [36.5, -8, -30, 1.06], [38.6, -4, -30, 0.94],
+  [40.0, 6, -36, 1.00], [41.5, 10, -48, 0.94], [43.0, 16, -34, 0.90],
+  [45.0, 26, -32, 0.92], [46.5, 30, -30, 0.90], [48.0, 36, -36, 0.66],
+  [49.6, 42, -50, 0.60], [50.2, 44, -54, 0.58], [51.0, 46, -42, 0.66],
+  [52.0, 44, -31, 0.90], [53.4, 40, -30, 0.94], [54.6, 42, -32, 0.90],
+  [56.0, 36, -30, 0.98], [57.2, 38, -30, 1.24], [58.2, 34, -30, 0.90],
+  [59.5, 26, -30, 0.94], [60.5, 30, -32, 0.86], [62.0, 26, -30, 0.90],
+  [63.5, 16, -30, 0.80], [64.6, 14, -30, 0.82], [65.2, 18, -30, 0.94],
+  [66.2, 10, -30, 1.00], [67.2, 10, -34, 1.06], [68.4, 10, -33, 1.00],
+  [69.4, 8, -31, 0.94], [70.4, 8, -30, 0.98], [71.4, 8, -31, 1.00],
+  [72.6, 8, -32, 0.96], [74.6, 8, -30, 0.92]
+];
+
+function cameraAt(t){
+  var n = CAMK.length, i;
+  if (t <= CAMK[0][0]) return { x: CAMK[0][1], y: CAMK[0][2], z: CAMK[0][3] };
+  if (t >= CAMK[n - 1][0]) return { x: CAMK[n - 1][1], y: CAMK[n - 1][2], z: CAMK[n - 1][3] };
+  for (i = 1; i < n; i++) if (CAMK[i][0] >= t) break;
+  var a = CAMK[i - 1], b = CAMK[i];
+  var u = smooth((t - a[0]) / Math.max(0.0001, b[0] - a[0]));
+  return { x: lerp(a[1], b[1], u), y: lerp(a[2], b[2], u), z: lerp(a[3], b[3], u) };
+}
+
+function updateCamera(t){
+  var c = cameraAt(t);
+  cam.x = c.x; cam.y = c.y; cam.z = c.z;
+  var sx = 0, sy = 0;
+  for (var i = 0; i < EVENTS.length; i++){
+    var e = EVENTS[i];
+    if (!e.shake || e.t > t) continue;
+    var age = t - e.t;
+    if (age > 0.8) continue;
+    var amp = e.shake * Math.exp(-age * 7.5);
+    sx += Math.sin(t * 91 + i * 2.3) * amp;
+    sy += Math.cos(t * 77 + i * 1.7) * amp;
+  }
+  cam.sx = Math.round(sx); cam.sy = Math.round(sy);
+}
+
+/* =========================================================================
+   15. EFFECTS — craters, debris, dust, sparks, shockwaves, meteors
+   ========================================================================= */
+function drawCrater(e, t){
+  var gy = SY(GROUND);
+  var r = Math.max(3, Math.round(e.cr * cam.z));
+  var cx = SX(e.x);
+  var d = Math.max(2, Math.round(r * 0.5));
+  for (var j = 0; j <= d; j++){
+    var w = Math.round(r * Math.sqrt(Math.max(0, 1 - (j / d) * (j / d))));
+    hline(gy + 2 + j, cx - w, cx + w, j < 1 ? C.crater2 : C.crater);
+  }
+  for (j = 0; j < 3; j++){
+    hline(gy + 1 - j, cx - r - 2 + j, cx - Math.round(r * 0.45), C.st0);
+    hline(gy + 1 - j, cx + Math.round(r * 0.45), cx + r + 2 - j, C.st0);
+  }
+  var r2 = rngFrom(hash32(e.id, 21));
+  for (j = 0; j < 3; j++){
+    var ang = (r2() - 0.5) * 2.2;
+    var len = r * (0.9 + r2() * 0.9);
+    var x2 = cx + Math.cos(ang) * len, y2 = gy + 3 + Math.sin(ang * 0.4) * 3;
+    line(cx, gy + 3, x2, y2, C.crack, 1);
+  }
+}
+
+function drawDebris(t){
+  var gy = SY(GROUND);
+  for (var i = 0; i < CRATERS.length; i++){
+    var e = CRATERS[i];
+    if (e.t > t) continue;
+    var r = rngFrom(hash32(e.id, 55));
+    var n = 6 + (e.big ? 4 : 0);
+    for (var j = 0; j < n; j++){
+      var ang = -Math.PI * (0.15 + r() * 0.7);
+      var sp = 40 + r() * 90 * (e.big ? 1.5 : 1);
+      var vx = Math.cos(ang) * sp * (r() < 0.5 ? -1 : 1);
+      var vy = Math.sin(ang) * sp;
+      var age = t - e.t;
+      var flight = 0.7 + r() * 0.25;
+      var x, y;
+      if (age < flight){
+        x = e.x + vx * age;
+        y = vy * age + 210 * age * age;
+        if (y > -0.5) y = -0.5;
+      } else {
+        x = e.x + vx * flight * 0.55;
+        y = -0.5 - r() * 1.5;
+      }
+      var szp = Math.max(1, Math.round((1 + r() * 1.6) * cam.z));
+      rect(SX(x), SY(y) - szp, szp, szp, j % 3 === 0 ? C.st0 : C.st2);
+    }
+  }
+}
+
+function drawDust(t){
+  for (var i = 0; i < EVENTS.length; i++){
+    var e = EVENTS[i];
+    var age = t - e.t;
+    if (age < 0 || age > 1.3) continue;
+    if (e.type !== 'impact' && e.type !== 'slide' && e.type !== 'land' && e.type !== 'shock') continue;
+    var k = age / 1.3;
+    var r = (e.type === 'impact' ? 10 + e.cr * 0.55 : 12) * (0.4 + k * 1.5);
+    var cx = SX(e.x), gy = SY(GROUND);
+    var lvl = Math.max(1, Math.round((1 - k) * 4));
+    for (var j = 0; j < 4; j++){
+      var ox = Math.round((j - 1.5) * r * 0.7);
+      var rr = Math.max(2, Math.round(r * (0.5 + (j % 2) * 0.3) * cam.z));
+      var hh = Math.max(2, Math.round(rr * 0.55));
+      dither(cx + ox - rr, gy - hh, rr * 2, hh, j % 2 ? C.dust1 : C.dust2, lvl);
+    }
+  }
+}
+
+function drawSparks(t){
+  for (var i = 0; i < CLASHES.length; i++){
+    var c = CLASHES[i];
+    var age = t - c.t;
+    if (age < 0 || age > 0.62) continue;
+    var r = rngFrom(hash32(c.id, 303));
+    var n = Math.round(10 + c.mag * 10);
+    var cx = SX(c.x), cy = SY(c.y);
+    var fade = Math.min(1, age / 0.62);
+    for (var j = 0; j < n; j++){
+      var ang = r() * Math.PI * 2;
+      var sp = (30 + r() * 90) * c.mag;
+      var vx = Math.cos(ang) * sp, vy = Math.sin(ang) * sp - 30;
+      var px2 = c.x + vx * age, py2 = c.y + vy * age + 0.5 * 220 * age * age;
+      if (py2 > 1) continue;
+      var s = r() < 0.5 ? 1 : 2;
+      var col = fade > 0.65 ? C.st0 : (j % 3 === 0 ? C.hot : C.spark);
+      rect(SX(px2), SY(py2), s, s, col);
+    }
+    if (age < 0.1){
+      disc(cx, cy, (2 + c.mag * 3) * cam.z * (1 - age * 8), C.spark);
+    }
+  }
+  for (i = 0; i < EVENTS.length; i++){
+    var e = EVENTS[i];
+    if (e.type !== 'impact') continue;
+    var a2 = t - e.t;
+    if (a2 < 0 || a2 > 0.5) continue;
+    var rr = rngFrom(hash32(e.id, 707));
+    for (var q = 0; q < 8; q++){
+      var an = -Math.PI * rr();
+      var sp2 = 50 + rr() * 70;
+      var xx = e.x + Math.cos(an) * sp2 * a2 * (rr() < 0.5 ? -1 : 1);
+      var yy = Math.sin(an) * sp2 * a2 + 0.5 * 200 * a2 * a2;
+      if (yy > 0) continue;
+      px(SX(xx), SY(yy), C.spark);
+    }
+  }
+}
+
+function drawShock(t){
+  for (var i = 0; i < EVENTS.length; i++){
+    var e = EVENTS[i];
+    if (e.type !== 'shock') continue;
+    var age = t - e.t;
+    if (age < 0 || age > 0.75) continue;
+    var r = (e.r || 40) * (0.18 + Math.pow(age / 0.75, 0.7));
+    var cx = SX(e.x), gy = SY(GROUND);
+    var rr = Math.round(r * cam.z);
+    if (rr < 2) continue;
+    var domeH = Math.max(2, Math.round(rr * 0.42));
+    var j, w, y;
+    for (j = 0; j <= domeH; j += 2){
+      w = Math.round(rr * Math.sqrt(Math.max(0, 1 - (j / domeH) * (j / domeH))));
+      if (w < 1) continue;
+      y = gy - j;
+      hline(y, cx - w, cx - w + 2, C.st1);
+      hline(y, cx + w - 2, cx + w, C.st1);
+      if (j < 2) hline(y, cx - w, cx + w, C.st2);
+    }
+    var lvl = Math.max(1, Math.round((1 - age / 0.75) * 4));
+    dither(cx - rr, gy - domeH, rr * 2, domeH + 2, C.dust2, lvl);
+    if (age < 0.2) hline(gy, cx - rr, cx + rr, C.spark);
+  }
+}
+
+function drawMeteors(t){
+  for (var i = 0; i < METEORS.length; i++){
+    var m = METEORS[i];
+    if (t < m.t0 - 0.2) continue;
+    var gy = SY(GROUND);
+    var cx = SX(m.x);
+    var span = m.t1 - m.t0;
+    var p = clamp((t - m.t0) / span, 0, 1);
+    if (!m.split && t > m.t1 + 0.4) continue;
+    if (m.split && t > m.t1 + 0.7) continue;
+    var y1 = m.y1 === undefined ? -10 : m.y1;
+    var hx = SX(m.x + 44 * (1 - p)), hy = SY(-152 + (152 + y1) * Math.pow(p, 1.7));
+    var size = Math.max(2, Math.round(m.size * cam.z));
+    if (t < m.t1){
+      var sh = Math.round((6 + m.size * 2.4) * p * cam.z);
+      for (var j = 0; j < 2; j++) hline(gy + 1 + j, cx - sh + j, cx + sh - j, C.crater);
+      var rng = rngFrom(hash32(i, 12));
+      for (var k = 1; k <= 5; k++){
+        var kp = p - k * 0.05;
+        if (kp < 0) break;
+        var tx = SX(m.x + 44 * (1 - kp)), ty = SY(-152 + (152 + y1) * Math.pow(kp, 1.7));
+        var ts = Math.max(1, Math.round(size * (1 - k * 0.14)));
+        disc(tx, ty, ts, k < 2 ? C.st1 : (k < 4 ? C.st2 : C.st3));
+      }
+      disc(hx, hy, size, C.st1);
+      disc(hx - 1, hy - 1, Math.max(1, size - 2), C.st2);
+      var g = rngFrom(hash32(i, 88));
+      for (k = 0; k < 7; k++){
+        var ax = hx + Math.round((g() - 0.5) * size * 2.2);
+        var ay = hy + Math.round((g() - 0.5) * size * 2.2);
+        px(ax, ay, g() < 0.5 ? C.st0 : C.st3);
+      }
+    } else if (m.split){
+      var q = (t - m.t1) / 0.7;
+      var off = Math.round(q * 34 * cam.z);
+      disc(hx - off, hy - Math.round(q * 12), Math.max(1, size * (1 - q * 0.5)), C.st2);
+      disc(hx + off, hy + Math.round(q * 8), Math.max(1, size * (1 - q * 0.5)), C.st2);
+    }
+  }
+}
+
+function drawPillar(t){
+  if (t >= 46.0){
+    var sx = SX(44), gy = SY(GROUND);
+    var w = Math.max(3, Math.round(7 * cam.z));
+    var h = Math.round(16 * cam.z);
+    rect(sx - w, gy - h, w * 2, h, C.st1);
+    poly([[sx - w, gy - h], [sx - w * 0.3, gy - h + 4], [sx + w, gy - h + 1],
+          [sx + w, gy], [sx - w, gy]], C.st2);
+    for (var j = 0; j < 5; j++){
+      var rr = rngFrom(hash32(j, 404));
+      var rx = 44 + (rr() - 0.5) * 14, rw = 1 + Math.round(rr() * 2);
+      rect(SX(rx), gy - rw, Math.max(1, Math.round(rw * cam.z)), Math.max(1, Math.round(rw * cam.z)), C.st1);
+    }
+  } else {
+    return;
+  }
+}
+
+function drawAllCraters(t){
+  for (var i = 0; i < CRATERS.length; i++) if (CRATERS[i].t <= t) drawCrater(CRATERS[i], t);
+}
+
+function bladeTrail(tr, ct, pal, sk){
+  var prev = buildSkeleton(sampleTrack(tr, ct - 0.05));
+  var d = Math.abs(((sk.swA - prev.swA + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+  if (d < 0.22) return;
+  for (var i = 1; i <= 4; i++){
+    var tt = ct - i * 0.028;
+    if (tt < 0.4) break;
+    var psk = buildSkeleton(sampleTrack(tr, tt));
+    var a = SP(psk.hilt), b = SP(psk.tip);
+    quad(a[0], a[1], b[0], b[1], Math.max(1, th(i < 2 ? 3.0 : 2.0)),
+         i < 2 ? pal.dark : C.st2);
+  }
+}
+
+function dashGhosts(tr, ct, pal){
+  var st = sampleTrack(tr, ct);
+  if (Math.abs(st.speed) < 95) return;
+  for (var i = 1; i <= 2; i++){
+    var sk = buildSkeleton(sampleTrack(tr, ct - i * 0.05));
+    drawFighter(sk, pal, { flat: i === 1 ? pal.dark : C.st3, t: ct, seed: 2 });
+  }
+}
+
+function overlay(t){
+  if (t < 1.2) dither(0, 0, W, H, C.voidc, Math.round(14 * (1 - t / 1.2)));
+  if (t > 73.15){
+    var u = clamp((t - 73.15) / 1.05, 0, 1);
+    dither(0, 0, W, H, C.voidc, Math.round(15 * smooth(u)));
+  }
+  if (t > 68.94 && t < 69.18){
+    var lv = Math.round(5 * Math.max(0, 1 - (t - 68.94) / 0.24));
+    if (lv > 0) dither(0, 0, W, H, C.white, lv);
+  }
+}
+
+/* =========================================================================
+   16. FRAME RENDERER — pure function of the frame index
+   ========================================================================= */
+function drawFrame(frame){
+  var t = frame / FPS;
+  var ct = charTime(t);
+  updateCamera(ct);
+  drawSky();
+  drawMoon(ct);
+  drawClouds(ct);
+  drawRuins();
+  drawFloor(t);
+  drawPillar(ct);
+  drawAllCraters(ct);
+  drawShock(ct);
+
+  var bst = sampleTrack(TR_BLUE, ct), rst = sampleTrack(TR_RED, ct);
+  var bs = buildSkeleton(bst), rs = buildSkeleton(rst);
+
+  drawShadow(bs, 1); drawShadow(rs, 1);
+  bladeTrail(TR_BLUE, ct, PAL_BLUE, bs);
+  bladeTrail(TR_RED, ct, PAL_RED, rs);
+  dashGhosts(TR_BLUE, ct, PAL_BLUE);
+  dashGhosts(TR_RED, ct, PAL_RED);
+  drawFighter(bs, PAL_BLUE, { t: ct, seed: 1.7 });
+  drawFighter(rs, PAL_RED, { t: ct, seed: 4.2 });
+
+  drawMeteors(ct);
+  drawDebris(ct);
+  drawDust(ct);
+  drawSparks(ct);
+  overlay(t);
+  ctx.putImageData(image, 0, 0);
+}
+
+/* =========================================================================
+   17. PROCEDURAL AUDIO — 48 kHz stereo, deterministic, offline
+   ========================================================================= */
+var AST = null;
+
+function noise(rnd){ return rnd() * 2 - 1; }
+function lp(st, key, x, cut){
+  var k = 1 - Math.exp(-6.283185307 * cut / SR);
+  st[key] += (x - st[key]) * k;
+  return st[key];
+}
+function emit(ev, dur, gain, seed, gen, panOv){
+  if (!AST) return;
+  var N = AST.N, L = AST.L, R = AST.R;
+  var s0 = Math.round(ev.t * SR);
+  if (s0 < 0 || s0 >= N) return;
+  var n = Math.min(Math.round(dur * SR), N - s0);
+  if (n <= 0) return;
+  var rnd = rngFrom(hash32(ev.id, seed));
+  var p = clamp(panOv === undefined ? (ev.pan || 0) : panOv, -1, 1);
+  var ang = (p + 1) * 0.7853981634;
+  var gl = Math.cos(ang), gr = Math.sin(ang);
+  var st = { a: 0, b: 0, c: 0 };
+  for (var i = 0; i < n; i++){
+    var tt = i / SR;
+    var att = tt < 0.002 ? tt / 0.002 : 1;
+    var rem = n - i;
+    var rel = rem < 400 ? rem / 400 : 1;
+    var v = gen(tt, rnd, st) * gain * att * rel;
+    if (v > 2) v = 2; else if (v < -2) v = -2;
+    L[s0 + i] += v * gl;
+    R[s0 + i] += v * gr;
+  }
+}
+
+function whoosh(f0, f1, dur, bright){
+  return function(tt, rnd, st){
+    var u = clamp(tt / dur, 0, 1);
+    var cut = f0 + (f1 - f0) * u;
+    var n = noise(rnd);
+    var band = lp(st, 'a', n, cut) - lp(st, 'b', n, cut * 0.42);
+    var env = Math.sin(Math.PI * Math.pow(u, 0.75));
+    return band * env * (0.55 + bright * 0.5);
+  };
+}
+
+function metalGen(base, dec, bright){
+  return function(tt, rnd, st){
+    var s = 0;
+    for (var k = 0; k < 5; k++){
+      var rat = 1 + k * 0.94 + (k > 2 ? 0.17 : 0);
+      s += Math.sin(tt * 6.283185307 * base * rat) * Math.exp(-tt * dec * (1 + k * 0.45)) / (1 + k * 0.85);
+    }
+    s += lp(st, 'b', noise(rnd), 6200) * Math.exp(-tt * dec * 2.4) * 0.55 * bright;
+    return s * 0.55;
+  };
+}
+
+function clang(ev, gain, base){
+  emit(ev, 0.7, gain, 11, metalGen(base, 6.8, 1));
+  emit(ev, 0.26, gain * 0.75, 12, function(tt, rnd, st){
+    var thump = Math.sin(tt * 6.283185307 * (96 - 40 * Math.min(1, tt * 6))) * Math.exp(-tt * 26);
+    var grit = lp(st, 'a', noise(rnd), 2400) * Math.exp(-tt * 40);
+    return thump * 0.7 + grit * 0.55;
+  });
+}
+
+function cueFor(ev){
+  var r = rngFrom(hash32(ev.id, 991));
+  var v = function(a, b){ return a + (b - a) * r(); };
+  switch (ev.type){
+    case 'step': case 'stepH':
+      emit(ev, 0.14, ev.type === 'stepH' ? 0.30 : 0.20, 3, function(tt, rnd, st){
+        var base = ev.type === 'stepH' ? 58 : 76;
+        var body = Math.sin(tt * 6.283185307 * (base + 44 * Math.exp(-tt * 34))) * Math.exp(-tt * 40);
+        var grit = lp(st, 'a', noise(rnd), ev.type === 'stepH' ? 640 : 1500) * Math.exp(-tt * 46);
+        return body * 0.75 + grit * 0.55;
+      });
+      break;
+    case 'land':
+      emit(ev, 0.22, 0.26, 4, function(tt, rnd, st){
+        var body = Math.sin(tt * 6.283185307 * (72 + 30 * Math.exp(-tt * 20))) * Math.exp(-tt * 22);
+        var grit = lp(st, 'a', noise(rnd), 900) * Math.exp(-tt * 30);
+        return body * 0.8 + grit * 0.7;
+      });
+      break;
+    case 'scrape':
+      emit(ev, 0.42, 0.14, 6, function(tt, rnd, st){
+        var n = noise(rnd);
+        var band = lp(st, 'a', n, 2600) - lp(st, 'b', n, 900);
+        var env = Math.min(1, tt * 12) * Math.exp(-tt * 4.5);
+        var ring = Math.sin(tt * 6.283185307 * 1820) * 0.16 * Math.exp(-tt * 6);
+        return band * env + ring;
+      });
+      break;
+    case 'draw':
+      emit(ev, 0.3, 0.18, 8, function(tt, rnd, st){
+        var u = clamp(tt / 0.3, 0, 1);
+        var f = 2600 - 1700 * u;
+        var n = lp(st, 'a', noise(rnd), 4200) * Math.sin(Math.PI * u);
+        return (Math.sin(tt * 6.283185307 * f) * 0.3 + n * 0.7) * (1 - u * 0.4);
+      });
+      break;
+    case 'slashL': emit(ev, 0.24, 0.24, 20, whoosh(v(1400, 1800), v(3200, 4200), 0.24, 1)); break;
+    case 'slashM': emit(ev, 0.34, 0.28, 21, whoosh(v(900, 1200), v(2400, 3000), 0.34, 0.8)); break;
+    case 'slashH': emit(ev, 0.46, 0.32, 22, whoosh(v(420, 560), v(1700, 2200), 0.46, 0.4)); break;
+    case 'slashGiant':
+      emit(ev, 0.95, 0.34, 23, whoosh(240, 900, 0.95, 0.2));
+      emit(ev, 0.6, 0.16, 24, function(tt, rnd, st){
+        return Math.sin(tt * 6.283185307 * (120 - 40 * Math.min(1, tt * 1.5))) * Math.exp(-tt * 2.2) * 0.6;
+      });
+      break;
+    case 'clash': clang(ev, 0.26, 340 + v(0, 90)); break;
+    case 'parry': clang(ev, 0.16, 520 + v(0, 80)); break;
+    case 'ultClash':
+      clang(ev, 0.32, 300);
+      emit(ev, 1.6, 0.26, 31, function(tt, rnd, st){
+        var sub = Math.sin(tt * 6.283185307 * (52 - 14 * Math.min(1, tt))) * Math.exp(-tt * 1.5);
+        var air = lp(st, 'a', noise(rnd), 1400) * Math.exp(-tt * 2.4) * 0.6;
+        return sub * 0.8 + air;
+      });
+      break;
+    case 'slide':
+      emit(ev, 0.55, 0.20, 40, function(tt, rnd, st){
+        var n = noise(rnd);
+        var band = lp(st, 'a', n, 1800) - lp(st, 'b', n, 420);
+        var env = Math.min(1, tt * 8) * Math.exp(-tt * 3.4);
+        return band * env + Math.sin(tt * 6.283185307 * 240) * 0.05 * env;
+      });
+      break;
+    case 'roll':
+      for (var i = 0; i < 3; i++){
+        emit({ id: ev.id + i * 3, t: ev.t + i * 0.1, pan: ev.pan }, 0.12, 0.12, 41 + i, function(tt, rnd, st){
+          return lp(st, 'a', noise(rnd), 700) * Math.exp(-tt * 34) * 0.9;
+        });
+      }
+      break;
+    case 'dash': emit(ev, 0.4, 0.20, 42, whoosh(500, 2600, 0.4, 0.7)); break;
+    case 'jump': emit(ev, 0.26, 0.16, 43, whoosh(700, 2200, 0.26, 0.6)); break;
+    case 'flip': emit(ev, 0.42, 0.18, 44, whoosh(600, 2400, 0.42, 0.8)); break;
+    case 'windup':
+      emit(ev, 0.5, ev.deep ? 0.18 : 0.1, 45, function(tt, rnd, st){
+        var u = tt / 0.5;
+        return Math.sin(tt * 6.283185307 * (90 + 40 * u)) * Math.sin(Math.PI * u) * 0.6;
+      });
+      break;
+    case 'charge':
+      emit(ev, ev.dur || 1.2, 0.2, 46, function(tt, rnd, st){
+        var u = clamp(tt / (ev.dur || 1.2), 0, 1);
+        var f = 46 + 26 * u;
+        var tone = Math.sin(tt * 6.283185307 * f) + Math.sin(tt * 6.283185307 * f * 1.5) * 0.5
+                 + Math.sin(tt * 6.283185307 * f * 2.01) * 0.3;
+        var air = lp(st, 'a', noise(rnd), 400 + 500 * u) * 0.35;
+        return (tone * 0.42 + air) * (0.35 + 0.65 * u);
+      });
+      break;
+    case 'transform':
+      emit(ev, 0.8, 0.22, 47, function(tt, rnd, st){
+        var u = clamp(tt / 0.8, 0, 1);
+        var f = 220 + 620 * u * u;
+        var s = Math.sin(tt * 6.283185307 * f) * 0.35;
+        s += Math.sin(tt * 6.283185307 * f * 1.498) * 0.22;
+        s += lp(st, 'a', noise(rnd), 3400) * Math.exp(-tt * 5) * 0.35;
+        return s * Math.sin(Math.PI * Math.pow(u, 0.6));
+      });
+      break;
+    case 'chime':
+      emit(ev, 1.1, 0.16, 48, metalGen(v(760, 900), 3.4, 1.2));
+      break;
+    case 'strain':
+      emit(ev, 0.75, 0.14, 49, function(tt, rnd, st){
+        var n = lp(st, 'a', noise(rnd), 220) * 1.1;
+        var body = Math.sin(tt * 6.283185307 * 64) * 0.25;
+        return (n * 0.5 + body) * Math.min(1, tt * 6) * Math.exp(-tt * 2.2);
+      });
+      break;
+    case 'hum':
+      emit(ev, ev.dur || 2, 0.14, 50, function(tt, rnd, st){
+        var u = clamp(tt / (ev.dur || 2), 0, 1);
+        var f = ev.high ? 196 : 98;
+        var s = Math.sin(tt * 6.283185307 * f) + Math.sin(tt * 6.283185307 * f * 1.5) * 0.4;
+        s += Math.sin(tt * 6.283185307 * f * 2.25) * 0.2;
+        return s * Math.sin(Math.PI * u) * 0.5;
+      });
+      break;
+    case 'rumble':
+      emit(ev, ev.dur || 2, 0.16, 51, function(tt, rnd, st){
+        var n = lp(st, 'a', noise(rnd), 110) * 1.4;
+        var u = clamp(tt / (ev.dur || 2), 0, 1);
+        return n * Math.sin(Math.PI * u) * 0.8;
+      });
+      break;
+    case 'meteorFall':
+      emit(ev, ev.dur || 1, 0.22, 52, function(tt, rnd, st){
+        var u = clamp(tt / (ev.dur || 1), 0, 1);
+        var f = 300 + 1500 * u * u;
+        return Math.sin(tt * 6.283185307 * f) * 0.12 + lp(st, 'a', noise(rnd), 600 + 2600 * u) * 0.5 * u;
+      });
+      break;
+    case 'impact':
+      emit(ev, ev.big ? 2.1 : 1.2, ev.big ? 0.42 : 0.32, 53, function(tt, rnd, st){
+        var u = Math.exp(-tt * 2.6);
+        var sub = Math.sin(tt * 6.283185307 * (60 - 26 * Math.min(1, tt * 1.6))) * u;
+        var body = lp(st, 'a', noise(rnd), 190 + 600 * Math.exp(-tt * 7)) * Math.exp(-tt * 4.4);
+        var crack = lp(st, 'b', noise(rnd), 5200) * Math.exp(-tt * 70) * 0.6;
+        return sub * 0.85 + body * 0.9 + crack;
+      });
+      if (ev.big) emit(ev, 0.9, 0.16, 54, metalGen(140, 4.5, 0.8));
+      break;
+    case 'shock':
+      emit(ev, 1.2, 0.26, 55, function(tt, rnd, st){
+        var u = clamp(tt / 1.2, 0, 1);
+        var f = 74 - 34 * u;
+        var s = Math.sin(tt * 6.283185307 * f) * Math.exp(-tt * 2.2);
+        s += lp(st, 'a', noise(rnd), 300 + 900 * (1 - u)) * Math.exp(-tt * 3) * 0.8;
+        return s * 0.8;
+      });
+      break;
+    case 'crack':
+      for (var j = 0; j < 3; j++){
+        emit({ id: ev.id + j * 5, t: ev.t + j * 0.045, pan: ev.pan }, 0.18, 0.18, 56 + j, function(tt, rnd, st){
+          var n = lp(st, 'a', noise(rnd), 3600) * Math.exp(-tt * 90);
+          return n + Math.sin(tt * 6.283185307 * (420 - 1200 * tt)) * Math.exp(-tt * 60) * 0.3;
+        });
+      }
+      break;
+    case 'rubble':
+      for (var k2 = 0; k2 < 14; k2++){
+        var rt = rngFrom(hash32(ev.id, k2 + 61));
+        var at = ev.t + Math.pow(rt(), 1.6) * (ev.dur || 1);
+        emit({ id: ev.id + k2 * 7, t: at, pan: ev.pan + (rt() - 0.5) * 0.7 }, 0.1, 0.09, 62 + k2, function(tt, rnd, st){
+          return lp(st, 'a', noise(rnd), 1400 + 2600 * rt()) * Math.exp(-tt * 55);
+        });
+      }
+      break;
+    case 'grind':
+      emit(ev, ev.dur || 0.9, 0.14, 70, function(tt, rnd, st){
+        var n = noise(rnd);
+        var band = lp(st, 'a', n, 3400) - lp(st, 'b', n, 1600);
+        var u = clamp(tt / (ev.dur || 0.9), 0, 1);
+        return band * Math.sin(Math.PI * u) * (0.6 + 0.4 * Math.sin(tt * 40));
+      });
+      break;
+    case 'cloth':
+      emit(ev, 0.4, 0.09, 71, function(tt, rnd, st){
+        var n = noise(rnd);
+        var band = lp(st, 'a', n, 2600) - lp(st, 'b', n, 1200);
+        return band * Math.exp(-tt * 5) * Math.sin(Math.min(1, tt * 20) * 1.57);
+      });
+      break;
+    case 'endTone':
+      emit(ev, ev.dur || 2.6, 0.13, 72, function(tt, rnd, st){
+        var u = clamp(tt / (ev.dur || 2.6), 0, 1);
+        var s = Math.sin(tt * 6.283185307 * 146.8) * 0.5;
+        s += Math.sin(tt * 6.283185307 * 220) * 0.3;
+        s += Math.sin(tt * 6.283185307 * 293.7) * 0.18;
+        s += Math.sin(tt * 6.283185307 * 440) * 0.08;
+        return s * Math.sin(Math.PI * Math.pow(u, 0.55)) * 0.5;
+      });
+      break;
+    default: break;
+  }
+}
+
+function windBed(){
+  var N = AST.N, L = AST.L, R = AST.R;
+  var rnd = rngFrom(hash32(7, 7));
+  var la = 0, lb = 0, ra = 0, rb = 0, k1 = 0, k2 = 0;
+  for (var i = 0; i < N; i++){
+    if ((i & 127) === 0){
+      var tt = i / SR;
+      var cut1 = 240 + 180 * Math.sin(tt * 0.21) + 70 * Math.sin(tt * 0.63 + 1.1);
+      var cut2 = 60 + 40 * Math.sin(tt * 0.11) + 20 * Math.sin(tt * 0.43);
+      k1 = 1 - Math.exp(-6.283185307 * cut1 / SR);
+      k2 = 1 - Math.exp(-6.283185307 * cut2 / SR);
+    }
+    var nl = noise(rnd), nr = noise(rnd);
+    la += (nl - la) * k1; ra += (nr - ra) * k1;
+    lb += (nl - lb) * k2; rb += (nr - rb) * k2;
+    var t = i / SR;
+    var fade = Math.min(1, t / 3.2) * (t > 71.5 ? Math.max(0, (74.6 - t) / 3.1) : 1);
+    var swell = 0.62 + 0.38 * Math.sin(t * 0.37 + 0.5);
+    var amp = 0.085 * fade * swell;
+    L[i] += (la - lb) * amp;
+    R[i] += (ra - rb) * amp;
+  }
+}
+
+var SND = null;  // { L, R, N, peak }
+var WAV_CACHE = null;
+
+function buildSoundtrack(){
+  if (SND) return SND;
+  var N = SR * DURATION;
+  var L = new Float32Array(N), R = new Float32Array(N);
+  AST = { L: L, R: R, N: N };
+  windBed();
+  for (var i = 0; i < EVENTS.length; i++){
+    if (EVENTS[i].type === 'wind') continue;
+    cueFor(EVENTS[i]);
+  }
+  AST = null;
+  var peak = 0;
+  for (i = 0; i < N; i++){
+    var x = L[i], y = R[i];
+    var ax = x * (27 + x * x) / (27 + 9 * x * x);
+    var ay = y * (27 + y * y) / (27 + 9 * y * y);
+    L[i] = ax; R[i] = ay;
+    var m = Math.max(Math.abs(ax), Math.abs(ay));
+    if (m > peak) peak = m;
+  }
+  if (peak > 0.9){
+    var g = 0.88 / peak;
+    for (i = 0; i < N; i++){ L[i] *= g; R[i] *= g; }
+    peak *= g;
+  }
+  SND = { L: L, R: R, N: N, peak: peak };
+  return SND;
+}
+
+function encodeWav(snd){
+  if (WAV_CACHE) return WAV_CACHE;
+  var N = snd.N, buf = new ArrayBuffer(44 + N * 4), dv = new DataView(buf);
+  function str(off, s){ for (var i = 0; i < s.length; i++) dv.setUint8(off + i, s.charCodeAt(i)); }
+  str(0, 'RIFF'); dv.setUint32(4, 36 + N * 4, true); str(8, 'WAVE');
+  str(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true);
+  dv.setUint16(22, 2, true); dv.setUint32(24, SR, true);
+  dv.setUint32(28, SR * 4, true); dv.setUint16(32, 4, true); dv.setUint16(34, 16, true);
+  str(36, 'data'); dv.setUint32(40, N * 4, true);
+  var L = snd.L, R = snd.R, o = 44;
+  for (var i = 0; i < N; i++){
+    var l = Math.round(clamp(L[i], -1, 1) * 32767);
+    var rr = Math.round(clamp(R[i], -1, 1) * 32767);
+    dv.setInt16(o, l, true); dv.setInt16(o + 2, rr, true);
+    o += 4;
+  }
+  WAV_CACHE = new Uint8Array(buf);
+  return WAV_CACHE;
+}
+
+/* =========================================================================
+   18. PLAYER, CONTROLS AND EXPORT API
+   ========================================================================= */
+var stage = document.getElementById('stage');
+var ui = document.getElementById('ui');
+var seekEl = document.getElementById('seek');
+var tcEl = document.getElementById('tc');
+var btnPlay = document.getElementById('btnPlay');
+var btnReplay = document.getElementById('btnReplay');
+var btnMute = document.getElementById('btnMute');
+var volEl = document.getElementById('vol');
+var btnHide = document.getElementById('btnHide');
+var btnFull = document.getElementById('btnFull');
+var startEl = document.getElementById('start');
+var btnStart = document.getElementById('btnStart');
+var loadEl = document.getElementById('load');
+
+var player = {
+  pos: 0, playing: false, muted: false, vol: 0.72, src: null, gain: null,
+  ac: null, acStart: 0, pos0: 0, pcStart: 0, usingAudio: false, exportMode: false
+};
+var audioCtx = null, audioBuf = null, audioPrepared = false;
+var lastFrame = -1, hideTimer = 0;
+
+function setLoad(on){ loadEl.classList.toggle('on', !!on); }
+function hideStart(){ startEl.classList.add('hidden'); }
+
+function prepareAudio(done){
+  if (audioPrepared){ if (done) done(); return; }
+  setLoad(true);
+  setTimeout(function(){
+    try { buildSoundtrack(); }
+    catch (e){ if (window.console) console.warn('soundtrack build failed', e); }
+    audioPrepared = true;
+    setLoad(false);
+    if (done) done();
+  }, 40);
+}
+
+function ensureCtx(){
+  if (audioCtx) return audioCtx;
+  var AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  try { audioCtx = new AC({ sampleRate: SR }); }
+  catch (e){ try { audioCtx = new AC(); } catch (e2){ return null; } }
+  player.gain = audioCtx.createGain();
+  player.gain.gain.value = player.muted ? 0 : player.vol * player.vol * 0.9;
+  player.gain.connect(audioCtx.destination);
+  var snd = buildSoundtrack();
+  audioBuf = audioCtx.createBuffer(2, snd.N, SR);
+  audioBuf.copyToChannel(snd.L, 0);
+  audioBuf.copyToChannel(snd.R, 1);
+  return audioCtx;
+}
+
+function stopSrc(){
+  if (player.src){
+    try { player.src.onended = null; player.src.stop(); } catch (e){}
+    try { player.src.disconnect(); } catch (e){}
+    player.src = null;
+  }
+  player.usingAudio = false;
+}
+
+function startSrc(offset){
+  stopSrc();
+  if (!audioCtx || !audioBuf) return;
+  var src = audioCtx.createBufferSource();
+  src.buffer = audioBuf;
+  src.connect(player.gain);
+  src.start(0, clamp(offset, 0, DURATION - 0.001));
+  player.src = src;
+  player.usingAudio = true;
+  player.acStart = audioCtx.currentTime;
+  player.pos0 = offset;
+}
+
+function clock(){
+  if (!player.playing) return player.pos;
+  if (player.usingAudio && audioCtx) return player.pos0 + (audioCtx.currentTime - player.acStart);
+  return player.pos0 + (performance.now() - player.pcStart) / 1000;
+}
+
+function currentFrame(){ return clamp(Math.floor(clock() * FPS), 0, FRAMES - 1); }
+
+function play(){
+  if (player.exportMode) return;
+  if (player.playing) return;
+  if (player.pos >= DURATION - 0.03) player.pos = 0;
+  hideStart();
+  var ac = ensureCtx();
+  if (ac && ac.state === 'suspended') ac.resume();
+  player.pos0 = player.pos;
+  player.pcStart = performance.now();
+  if (ac && audioBuf) startSrc(player.pos);
+  player.playing = true;
+  btnPlay.textContent = '❚❚';
+  bumpUI();
+}
+
+function pause(){
+  if (!player.playing) return;
+  player.pos = clamp(clock(), 0, DURATION);
+  player.playing = false;
+  stopSrc();
+  btnPlay.textContent = '▶';
+  drawFrame(currentFrame());
+  lastFrame = currentFrame();
+  showUI();
+}
+
+function seekTo(sec, withAudio){
+  player.pos = clamp(sec, 0, DURATION - 0.0005);
+  player.pos0 = player.pos;
+  player.pcStart = performance.now();
+  if (player.playing && withAudio !== false && audioCtx && audioBuf) startSrc(player.pos);
+  var f = currentFrame();
+  drawFrame(f);
+  lastFrame = f;
+  updateUI();
+}
+
+function updateUI(){
+  var f = currentFrame();
+  if (document.activeElement !== seekEl) seekEl.value = String(f);
+  var s = Math.floor(clock());
+  tcEl.textContent = (s < 10 ? '0' : '') + Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + (s % 60);
+}
+
+function showUI(){ ui.classList.remove('hidden'); }
+function bumpUI(){
+  showUI();
+  if (hideTimer) clearTimeout(hideTimer);
+  if (player.playing) hideTimer = setTimeout(function(){ ui.classList.add('hidden'); }, 3600);
+}
+
+function tick(){
+  if (player.playing && !player.exportMode){
+    var t = clock();
+    if (t >= DURATION){
+      player.pos = DURATION - 0.0005;
+      player.playing = false;
+      stopSrc();
+      btnPlay.textContent = '▶';
+      drawFrame(FRAMES - 1);
+      lastFrame = FRAMES - 1;
+      showUI();
+    } else {
+      var f = currentFrame();
+      if (f !== lastFrame){ drawFrame(f); lastFrame = f; }
+    }
+    updateUI();
+  }
+  requestAnimationFrame(tick);
+}
+
+function togglePlay(){ if (player.playing) pause(); else play(); }
+
+btnPlay.addEventListener('click', togglePlay);
+btnStart.addEventListener('click', play);
+btnReplay.addEventListener('click', function(){ seekTo(0); play(); });
+seekEl.addEventListener('input', function(){
+  seekTo(Number(seekEl.value) / FPS, false);
+  bumpUI();
+});
+seekEl.addEventListener('change', function(){
+  if (player.playing && audioCtx && audioBuf) startSrc(player.pos);
+  bumpUI();
+});
+btnMute.addEventListener('click', function(){
+  player.muted = !player.muted;
+  btnMute.setAttribute('aria-pressed', player.muted ? 'true' : 'false');
+  btnMute.textContent = player.muted ? '✕' : '♪';
+  if (player.gain) player.gain.gain.value = player.muted ? 0 : player.vol * player.vol * 0.9;
+  bumpUI();
+});
+volEl.addEventListener('input', function(){
+  player.vol = Number(volEl.value) / 100;
+  player.muted = false;
+  btnMute.setAttribute('aria-pressed', 'false');
+  btnMute.textContent = '♪';
+  if (player.gain) player.gain.gain.value = player.vol * player.vol * 0.9;
+  bumpUI();
+});
+btnHide.addEventListener('click', function(){
+  ui.classList.add('hidden');
+  if (hideTimer) clearTimeout(hideTimer);
+});
+btnFull.addEventListener('click', function(){
+  var el = stage;
+  if (!document.fullscreenElement){
+    if (el.requestFullscreen) el.requestFullscreen();
+    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+  } else if (document.exitFullscreen){
+    document.exitFullscreen();
+  }
+});
+canvas.addEventListener('pointerdown', function(e){
+  if (e.target === canvas) togglePlay();
+  bumpUI();
+});
+stage.addEventListener('pointermove', bumpUI);
+window.addEventListener('keydown', function(e){
+  if (e.key === ' ' || e.key === 'k'){ e.preventDefault(); togglePlay(); }
+  else if (e.key === 'r' || e.key === 'R'){ seekTo(0); play(); }
+  else if (e.key === 'm' || e.key === 'M'){ btnMute.click(); }
+  else if (e.key === 'f' || e.key === 'F'){ btnFull.click(); }
+  else if (e.key === 'h' || e.key === 'H'){ ui.classList.toggle('hidden'); }
+  else if (e.key === 'ArrowLeft'){ e.preventDefault(); seekTo((currentFrame() - (e.shiftKey ? FPS : 1)) / FPS); }
+  else if (e.key === 'ArrowRight'){ e.preventDefault(); seekTo((currentFrame() + (e.shiftKey ? FPS : 1)) / FPS); }
+  bumpUI();
+});
+
+/* ---------- export API ---------- */
+function skOut(sk){
+  function r(p){ return { x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100 }; }
+  return {
+    hip: r(sk.hip), head: r(sk.head), hand: r(sk.hand), handB: r(sk.handB),
+    hilt: r(sk.hilt), tip: r(sk.tip), footF: r(sk.footF), footB: r(sk.footB),
+    kneeF: r(sk.kneeF), kneeB: r(sk.kneeB), mode: sk.pose.mode, len: sk.pose.len,
+    face: sk.face
+  };
+}
+
+window.setExportMode = function(on){
+  player.exportMode = !!on;
+  document.body.classList.toggle('export', !!on);
+  if (on && player.playing) pause();
+  if (on){ ui.classList.add('hidden'); startEl.classList.add('hidden'); }
+  else { ui.classList.remove('hidden'); }
+  return true;
+};
+window.renderFrame = function(i){
+  var idx = Math.floor(Number(i));
+  if (!isFinite(idx) || idx < 0 || idx >= FRAMES) throw new RangeError('frame out of range: ' + i);
+  drawFrame(idx);
+  lastFrame = idx;
+  return true;
+};
+window.getFrameCount = function(){ return FRAMES; };
+window.getDuration = function(){ return DURATION; };
+window.getFPS = function(){ return FPS; };
+window.getFrameRGBA = function(){ return new Uint8ClampedArray(image.data); };
+window.getFrameHash = function(){
+  var h = 2166136261 >>> 0, d = image.data;
+  for (var i = 0; i < d.length; i += 4){
+    h ^= d[i]; h = Math.imul(h, 16777619) >>> 0;
+    h ^= d[i + 1]; h = Math.imul(h, 16777619) >>> 0;
+    h ^= d[i + 2]; h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h >>> 0;
+};
+window.getFrameState = function(i){
+  var idx = Math.floor(Number(i));
+  if (!isFinite(idx) || idx < 0 || idx >= FRAMES) throw new RangeError('frame out of range: ' + i);
+  var t = idx / FPS, ct = charTime(t);
+  var b = buildSkeleton(sampleTrack(TR_BLUE, ct));
+  var r = buildSkeleton(sampleTrack(TR_RED, ct));
+  var craters = [];
+  for (var k = 0; k < CRATERS.length; k++){
+    if (CRATERS[k].t <= ct) craters.push({ x: CRATERS[k].x, r: CRATERS[k].cr, t: CRATERS[k].t });
+  }
+  return { frame: idx, time: t, charTime: ct, blue: skOut(b), red: skOut(r), craters: craters };
+};
+window.renderAudioWav = function(){
+  return new Promise(function(resolve){
+    setTimeout(function(){
+      var snd = buildSoundtrack();
+      resolve(encodeWav(snd));
+    }, 0);
+  });
+};
+window.getCueManifest = function(){
+  var cues = [], i;
+  for (i = 0; i < EVENTS.length; i++){
+    var e = EVENTS[i];
+    cues.push({ id: e.id, time: e.t, type: e.type,
+      x: Math.round(e.x * 100) / 100, y: Math.round(e.y * 100) / 100 });
+  }
+  var clashes = [];
+  for (i = 0; i < CLASHES.length; i++){
+    var c = CLASHES[i];
+    clashes.push({ id: c.id, time: c.t, type: c.type, x: Math.round(c.x * 100) / 100,
+      y: Math.round(c.y * 100) / 100, bladeGap: Math.round(c.d * 100) / 100 });
+  }
+  return { duration: DURATION, fps: FPS, frames: FRAMES, cues: cues, clashes: clashes };
+};
+window.getAudioStats = function(){
+  var snd = buildSoundtrack(), N = snd.N;
+  var sum = 0, peak = 0, nonzero = 0;
+  for (var i = 0; i < N; i++){
+    var l = snd.L[i], r = snd.R[i];
+    var m = Math.max(Math.abs(l), Math.abs(r));
+    if (m > peak) peak = m;
+    if (m > 0.0005) nonzero++;
+    sum += (l * l + r * r) * 0.5;
+  }
+  return { samples: N, peak: peak, rms: Math.sqrt(sum / N), audibleRatio: nonzero / N };
+};
+window.getPlaybackState = function(){
+  return {
+    playing: player.playing, usingAudio: player.usingAudio, sources: player.src ? 1 : 0,
+    muted: player.muted, vol: player.vol, pos: clock(), frame: currentFrame(),
+    exportMode: player.exportMode, audioPrepared: audioPrepared, duration: DURATION
+  };
+};
+
+window.PixelDuel = {
+  version: 1, width: W, height: H, fps: FPS, frames: FRAMES, duration: DURATION,
+  renderFrame: window.renderFrame, getFrameRGBA: window.getFrameRGBA,
+  getFrameHash: window.getFrameHash, getFrameState: window.getFrameState,
+  getCueManifest: window.getCueManifest, renderAudioWav: window.renderAudioWav,
+  getAudioStats: window.getAudioStats, setExportMode: window.setExportMode,
+  getPlaybackState: window.getPlaybackState,
+  ready: true
+};
+
+/* ---------- boot ---------- */
+drawFrame(0);
+lastFrame = 0;
+updateUI();
+prepareAudio();
+requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
