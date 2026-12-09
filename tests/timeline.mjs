@@ -79,7 +79,7 @@ const redEnergy = await page.evaluate(() => window.getFrameState(Math.round(71.8
 if (!ok(redEnergy.mode === 'energy' && redEnergy.len > 40, 'red fuses a long energy blade')) fails++;
 
 const dodge = await page.evaluate(() => {
-  const impact = window.getCueManifest().cues.find(c => c.blade && c.frame > 960 && c.frame < 1050);
+  const impact = window.getCueManifest().cues.find(c => c.blade && c.x < -65);
   const s = window.getFrameState(impact.frame + 9);
   const crater = s.craters.find(c => c.t === impact.time);
   return { redX: s.red.hip.x, craterX: crater.x, bladeY: window.getFrameState(impact.frame).blue.tip.y };
@@ -153,7 +153,7 @@ if (!ok(persist >= 4, `craters persist to the last frame (${persist})`)) fails++
 console.log('timeline: writing contact frames');
 const shots = [];
 for (let frame = 0; frame < manifest.frames; frame += 30) shots.push(frame);
-for (const f of [419, 422, 994, 995, 997, 1661, 1824, 1940, 2542, 2543]) shots.push(f);
+for (const f of [310, 311, 323, 949, 950, 968, 1652, 1953, 2552, 2568]) shots.push(f);
 let shotCount = 0;
 for (const f of shots) {
   const dataUrl = await page.evaluate((i) => { window.renderFrame(i); return document.getElementById('view').toDataURL('image/png'); }, f);

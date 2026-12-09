@@ -9,8 +9,8 @@ helper and CI. Read this file fully before any change.
 - `pixel_duel.html` is the only runtime artifact. CSS and vanilla JS are embedded.
   No CDN, no external font, no image/audio asset, no framework, no network request at runtime.
 - 320×180 internal framebuffer, nearest-neighbour only, 120 FPS, exactly 2,700 frames
-  (0–2699), exactly 22.500 s. Delivery time is `frameIndex / 120`. The existing pose
-  timeline samples at `frameIndex / 30`. The five-second review cut plays at 30 FPS.
+  (0–2699), exactly 22.500 s. Delivery time is `frameIndex / 120`. The pose timeline samples at
+  `sourceFrame / 30` after applying the edit map. The five-second review cut plays at 30 FPS.
 - Aurora-lit basalt arena, small stick fighters with matching proportions, readable warm and cool
   silhouettes, and an oversized greatsword. Bloodless. The review cut uses monochrome scenery.
 - Deterministic rendering: every draw derives from the frame index, the seeded RNG and the

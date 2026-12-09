@@ -12,7 +12,8 @@ makes export and visual regression possible.
 ## Rules
 
 1. **Single truth: the frame index.** The pose clock samples the authored cues at
-   `frame / 30`. The 120 FPS delivery clock assigns video and audio timestamps at
+   `frame / 30`. A piecewise-linear edit maps delivery frames to authored pose frames
+   and pins the major contact frames in both directions. Video and audio timestamps use
    `frame / 120`. The five-second review cut uses 30 FPS delivery. No `Date.now`, no accumulated
    deltas, no `Math.random` in render code. Live playback may pick a frame from the audio
    clock; export always uses the index directly.

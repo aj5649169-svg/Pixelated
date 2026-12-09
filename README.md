@@ -4,9 +4,10 @@
 all audio are generated in code. It works offline, with no network, no CDN and no assets.
 
 - 320 × 180 internal framebuffer, chunky pixels, nearest-neighbour upscale
-- Exactly 22.500 s at 120 FPS = 2,700 original pose samples
+- Exactly 22.500 s at 120 FPS = 2,700 delivered frames
 - The main cut has small silhouettes, an oversized greatsword and an aurora above a broken causeway and basalt arena.
-  The finale uses an angular silver-blue fracture at the final blade contact.
+  Solo opening shots establish the fighters before the first exchange. The edit spends
+  more time on the greatsword hit, meteor split and silver-blue final clash.
   The five-second review cut keeps its original framing and 30 FPS playback.
 - 48 kHz stereo soundtrack, synthesized deterministically when the page loads
 - Blue: heavy greatsword, giant blade and meteor power. Red: fast katana, dual blades and

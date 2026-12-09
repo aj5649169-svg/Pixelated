@@ -651,12 +651,34 @@ function charTime(t){
   return t-shift;
 }
 
+// Source and presentation frames. Shorten anticipation that sits still on
+// screen and spend the recovered time on contact, recoil and the final release.
+var CUT=[
+  [0,0],[60,28],[150,75],[245,132],[340,205],[383,258],[409,292],
+  [420,311],[424,325],[486,376],[605,493],[676,568],[742,634],
+  [805,701],[875,774],[933,840],[978,919],[995,950],[999,972],
+  [1038,1014],[1154,1112],[1253,1213],[1264,1232],[1468,1455],
+  [1534,1522],[1589,1578],[1661,1652],[1665,1672],[1695,1707],
+  [1824,1836],[1940,1953],[2064,2056],[2149,2139],[2183,2189],
+  [2250,2234],[2330,2294],[2390,2359],[2420,2399],[2482,2465],
+  [2512,2493],[2535,2533],[2543,2552],[2548,2571],[2569,2592],
+  [2625,2640],[FRAMES,FRAMES]
+];
+
+function cutFrame(frame,from){
+  if(QUALITY_CUT) return frame;
+  var to=1-from, i=1;
+  while(i<CUT.length-1 && CUT[i][from]<frame) i++;
+  var a=CUT[i-1],b=CUT[i];
+  return lerp(a[to],b[to],(frame-a[from])/(b[from]-a[from]));
+}
+
 function presentationFrame(t){
   var frame = t*POSE_FPS;
   if (!QUALITY_CUT){
     for (var h of HITSTOPS) if (h.t < t-1e-8) frame += h.d;
   }
-  return Math.ceil(frame-1e-8);
+  return Math.ceil(cutFrame(Math.ceil(frame-1e-8),0)-1e-8);
 }
 
 function K(t, p, x, face, extra){
@@ -1216,18 +1238,20 @@ function contactKeys(tr, who, contacts, bridge){
     var reachX=thrust ? 12 : 9;
     var feet=[{x:head+face*reachX,y:y ? hip+16 : -2},{x:head-face*13,y:y ? hip+19 : -2}];
     var angle=Math.atan2((c[1]-hand.x)*face,c[2]-hand.y)*180/Math.PI;
-    var start = time === 36.8 ? .16 : thrust ? .43 : .31;
+    var firstParry=time===9 && who==='red';
+    var start=firstParry ? .66 : time===36.8 ? .16 : thrust ? .43 : .31;
     var recover = time === 36+13/30 ? .13 : thrust ? .23 : .36;
     var anticipation=angle+(thrust ? 56 : -19);
     var recoil=angle+(time===36+13/30 ? 12 : thrust ? -30 : 23);
     var step = thrust && !y ? 4 : 0;
-    var guard = {x:hand.x-face*(thrust?12:6), y:hand.y-(thrust?6:2)};
+    var guard={x:hand.x-face*(thrust?12:6),y:hand.y-(thrust?6:2)};
+    if(firstParry){ guard.x-=face*5; guard.y+=7; }
     function key(t,x,hipY,torso,wrist,sw,footF,footB){
       return K(t, 'guard', x,face,{hip:hipY,lean:torso,sw:sw,hand:wrist,
         footF:footF,footB:footB,two:who==='blue',mode:mode,len:length,turning:true});
     }
     var authored=[
-      key(time-start,head-step*2,hip+1,thrust ? lean-26 : lean-10,guard,anticipation,
+      key(time-start,head-step*2,hip+(firstParry?4:1),thrust ? lean-26 : lean-10,guard,anticipation,
           {x:feet[0].x-face*step*2,y:feet[0].y},feet[1]),
       key(time-.10,head-step,hip-1,lean-(thrust?14:5),
           {x:lerp(guard.x,hand.x,.63),y:lerp(guard.y,hand.y,.69)},
@@ -1236,6 +1260,9 @@ function contactKeys(tr, who, contacts, bridge){
       key(time+recover,head+(thrust?2:-3)*face,hip+2,lean+(thrust?12:-14),
           {x:hand.x+face*(thrust?1:-5),y:hand.y+(thrust?7:4)},recoil,feet[0],feet[1])
     ];
+    if(firstParry) authored.push(
+      key(time+.19,head+3,hip-1,-19,{x:hand.x+1,y:hand.y-3},angle+18,feet[0],feet[1])
+    );
     tr=tr.filter(function(k){
       var guard=k.turning ? 1e-6 : .17;
       return k.t<time-start-guard || k.t>time+recover+guard;
@@ -1266,8 +1293,10 @@ var BRIDGE_BLUE=[
   K(59.51,'parry',5,1,{sw:129,two:true}),
   K(60.94,'recoil',-9,1,{sw:148,two:true}),
   K(61.48,'stanceLow',-15,1,{sw:97,two:true}),
-  K(62.23,'sprintA',-7,1,{sw:155,two:true}),
-  K(63.21,'windupH',0,1,{sw:202,two:true}),
+  K(62.07,'sprintA',-8,1,{sw:148,two:true}),
+  K(62.47,'slamDown',5,1,{sw:79,two:true}),
+  K(62.91,'pullBlade',5,1,{sw:103,two:true}),
+  K(63.23,'windupH',0,1,{sw:185,two:true}),
   K(64.88,'followH',9,1,{sw:83,two:true}),
   K(65.50,'pullBlade',-6,1,{sw:101,two:true}),
   K(66.42,'brace',-16,1,{sw:148,two:true})
@@ -1282,8 +1311,10 @@ var BRIDGE_RED=[
   K(59.58,'dualCharge',62,-1,{sw:168}),
   K(61.02,'recoil',67,-1,{sw:138}),
   K(61.65,'stanceLow',77,-1,{sw:105}),
-  K(62.45,'sprintA',66,-1,{sw:105}),
-  K(63.14,'crouch',59,-1,{sw:88}),
+  K(62.08,'sprintA',69,-1,{sw:117}),
+  K(62.42,'slideUnder',61,-1,{sw:88,lean:62}),
+  K(62.77,'slideLow',53,-1,{sw:122,lean:40}),
+  K(63.14,'crouch',55,-1,{sw:131}),
   K(63.54,'jumpUp',59,-1,{y:-17,sw:158}),
   K(64.69,'aerial',67,-1,{y:-18,sw:71}),
   K(65.13,'land',79,-1,{sw:54}),
@@ -1607,7 +1638,8 @@ function buildEvents(){
   function E(type, t, x, y, ex){
     var frame=presentationFrame(t);
     if (frame>=FRAMES) return;
-    var e={type:type,t:charTime(frame/POSE_FPS),time:frame/FPS,frame:frame,
+    var source=cutFrame(frame,1)/POSE_FPS;
+    var e={type:type,t:charTime(source),source:source,time:frame/FPS,frame:frame,
       x:x*STAGE_SPREAD,y:(y || 0)*BODY_SCALE};
     if (ex) for (var k in ex) e[k] = ex[k];
     raw.push(e);
@@ -1666,6 +1698,7 @@ function buildEvents(){
     E('slashM',58.34,3,-31);
     E('slide',58.43,43,0);
     E('slashL',60.18,43,-31);
+    E('slashM',62.38,18,-22);
     E('windup',63.17,4,-33,{deep:true});
     E('slashH',63.87,19,-35);
     E('land',65.13,79,0);
@@ -1756,7 +1789,7 @@ function buildEvents(){
       var cutter=frameFighters(ev.frame).red;
       var meteor={x:ev.x,y:ev.y};
       var split=closestPoints(meteor,meteor,cutter.hilt,cutter.tip);
-      CLASHES.push({id:ev.id,t:ev.t,time:ev.time,frame:ev.frame,type:ev.type,
+      CLASHES.push({id:ev.id,t:ev.t,source:ev.source,time:ev.time,frame:ev.frame,type:ev.type,
         x:ev.x,y:ev.y,mag:ev.mag,d:split.d,allowance:13});
       continue;
     }
@@ -1766,7 +1799,7 @@ function buildEvents(){
                          bladePoint(pair.red,.6,0),pair.red.tip);
     ev.x=cp.x; ev.y=cp.y; ev.pan=panOf(cp.x);
     var allowance=.25*Math.min(bladeWidth(pair.blue.pose),bladeWidth(pair.red.pose));
-    CLASHES.push({id:ev.id,t:ev.t,time:ev.time,frame:ev.frame,type:ev.type,
+    CLASHES.push({id:ev.id,t:ev.t,source:ev.source,time:ev.time,frame:ev.frame,type:ev.type,
       x:cp.x,y:cp.y,mag:ev.mag,d:cp.d,allowance:allowance});
   }
 }
@@ -1875,14 +1908,41 @@ function filmCamera(t){
   return c;
 }
 
-function updateCamera(t,time){
-  var c = QUALITY_CUT ? gateCamera(t) : filmCamera(t);
+function cutCamera(sample,frame){
+  var base=filmCamera(sample.t);
+  var a=sample.blue,b=sample.red;
+  if(frame>=66 && frame<124 || frame>=124 && frame<197){
+    var lead=frame<124 ? a : b;
+    var z=frame<124 ? 3.15 : 3.42;
+    var focus=lerp(lead.hip.x,lead.tip.x,.27);
+    return {x:focus+lead.face*(frame<124 ? 14 : 9),y:-H*.215/z,z:z};
+  }
+  function emphasis(start,peak,end){
+    return smooth(clamp((frame-start)/(peak-start),0,1))*smooth(clamp((end-frame)/(end-peak),0,1));
+  }
+  var low=emphasis(205,311,358)*.83+emphasis(919,950,1021)*.65;
+  var rise=emphasis(1595,1652,1716)+emphasis(2430,2465,2501)*.70;
+  var lock=emphasis(2525,2552,2600);
+  var endpoints=[a.head,b.head,a.hip,b.hip,a.tip,b.tip];
+  var xs=endpoints.map(function(p){return p.x;});
+  var left=Math.min.apply(null,xs), right=Math.max.apply(null,xs);
+  var span=right-left;
+  var z=Math.min(base.z*(1+low*.18+lock*.22),300/(span+16));
+  var half=(W*.5-8)/z;
+  var focus=lerp(base.x,(left+right)*.5,.32+lock*.28);
+  var x=clamp(focus,right-half,left+half);
+  return {x:x,y:base.y+(low*13-rise*11+lock*2)/z,z:z};
+}
+
+function updateCamera(sample,frame){
+  var time=sample.poseTime;
+  var c=QUALITY_CUT ? gateCamera(sample.t) : cutCamera(sample,frame);
   cam.x = c.x; cam.y = c.y; cam.z = c.z;
   var sx = 0, sy = 0;
   for (var i = 0; i < EVENTS.length; i++){
     var e = EVENTS[i];
-    if (!e.shake || e.frame/POSE_FPS > time) continue;
-    var age=time-e.frame/POSE_FPS;
+    if (!e.shake || e.source > time) continue;
+    var age=time-e.source;
     if (age > 0.8) continue;
     var amp = e.shake * Math.exp(-age * 9.5);
     sx += Math.sin(time * 91 + i * 2.3) * amp;
@@ -1971,7 +2031,7 @@ function drawDust(t){
 function drawSparks(t){
   for (var i = 0; i < CLASHES.length; i++){
     var c = CLASHES[i];
-    var age = t - c.frame/POSE_FPS;
+    var age = t-c.source;
     if (age < 0 || age > 0.62) continue;
     var r = rngFrom(hash32(c.id, 303));
     var n = Math.round(7 + c.mag * 7);
@@ -1999,7 +2059,7 @@ function drawSparks(t){
   for (i = 0; i < EVENTS.length; i++){
     var e = EVENTS[i];
     if (e.type !== 'impact') continue;
-    var a2 = t - e.frame/POSE_FPS;
+    var a2 = t - e.source;
     if (a2 < 0 || a2 > 0.5) continue;
     var rr = rngFrom(hash32(e.id, 707));
     for (var q = 0; q < 8; q++){
@@ -2192,8 +2252,19 @@ function overlay(t){
 /* =========================================================================
    16. FRAME RENDERER — pure function of the frame index
    ========================================================================= */
+function foreground(frame){
+  if(frame<66 || frame>=197) return;
+  var left=frame<124;
+  function side(x){return left ? x : W-x;}
+  var edge=left ? 24 : 30;
+  poly([[side(0),0],[side(edge*.73),0],[side(edge*.55),H*.23],
+        [side(edge),H*.58],[side(edge*.7),H*.81],[side(edge*1.45),H],
+        [side(0),H]],DUSK.zenith);
+  line(side(edge*.65),H*.30,side(edge),H*.58,DUSK.rock,1);
+}
+
 function frameFighters(frame){
-  var poseTime=frame/POSE_FPS,t=charTime(poseTime);
+  var poseTime=cutFrame(frame,1)/POSE_FPS,t=charTime(poseTime);
   return {time:frame/FPS,poseTime:poseTime,t:t,
     blue:sampleFighter(QUALITY_CUT ? GATE_B : TR_BLUE,t),
     red:sampleFighter(QUALITY_CUT ? GATE_R : TR_RED,t)};
@@ -2202,9 +2273,9 @@ function frameFighters(frame){
 function drawFrame(frame){
   var sample=frameFighters(frame),t=sample.poseTime,ct=sample.t;
   var climax=CLASHES.find(function(c){return c.type==='ultClash';});
-  var age=climax ? (frame-climax.frame)/POSE_FPS : -1;
+  var age=climax ? t-climax.source : -1;
   var silver=smooth(clamp(age/.85,0,1));
-  updateCamera(ct,t);
+  updateCamera(sample,frame);
   if(QUALITY_CUT){
     drawSky(); drawMoon(ct); drawClouds(ct); drawRuins();
   } else drawAuroraArena(ct,silver);
@@ -2231,7 +2302,7 @@ function drawFrame(frame){
   drawDebris(ct);
   drawDust(ct);
   drawSparks(t);
-  if (!QUALITY_CUT) overlay(t);
+  if(!QUALITY_CUT){ foreground(frame); overlay(t); }
   ctx.putImageData(image, 0, 0);
 }
 
@@ -2533,6 +2604,29 @@ function windBed(){
   }
 }
 
+function score(){
+  if(QUALITY_CUT) return;
+  var movements=[
+    [0,2.35,55,0.032],[2.60,6.40,65.406,0.026],[6.45,7.72,49,0.048],
+    [8.19,11.91,55,0.030],[12.02,13.65,73.416,0.038],
+    [13.99,17.76,65.406,0.025],[18.28,20.84,49,0.039],[21.55,22.37,55,0.019]
+  ];
+  for(var m of movements){
+    var start=Math.round(m[0]*SR),length=Math.round((m[1]-m[0])*SR),root=m[2];
+    for(var i=0;i<length && start+i<AST.N;i++){
+      var t=i/SR,u=i/length;
+      var swell=smooth(clamp(t/.23,0,1))*smooth(clamp((length-i)/(SR*.23),0,1));
+      var phase=Math.PI*2*root*t;
+      var low=Math.sin(phase)*.53+Math.sin(phase*.5)*.28;
+      var bowed=Math.sin(phase*1.498+Math.sin(t*13)*.12)*.25;
+      var pulse=.72+.28*Math.cos(Math.PI*2*(t*2.1+u*.18));
+      var mix=m[3]*swell*pulse;
+      AST.L[start+i]+=(low+bowed)*mix;
+      AST.R[start+i]+=(low+bowed*.72+Math.sin(phase*1.501)*.07)*mix;
+    }
+  }
+}
+
 var SND = null;  // { L, R, N, peak }
 var WAV_CACHE = null;
 
@@ -2542,6 +2636,7 @@ function buildSoundtrack(){
   var L = new Float32Array(N), R = new Float32Array(N);
   AST = { L: L, R: R, N: N };
   windBed();
+  score();
   for (var i = 0; i < EVENTS.length; i++){
     if (EVENTS[i].type === 'wind') continue;
     cueFor(EVENTS[i]);
