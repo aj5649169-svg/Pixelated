@@ -29,7 +29,7 @@ the canonical registry (`agent.skills/`); `.agents/skills/` contains pointer fil
   mix used for exactly timed playback and export. [OfflineAudioContext](https://developer.mozilla.org/en-US/docs/Web/API/OfflineAudioContext)
 
 The 120 FPS cut draws on the supplied BuuBARI video for compact silhouettes, wide
-horizons, layered dusk colors and readable warm/cool weapon trails. The scenery, fighters
+horizons, impact timing and readable warm/cool weapon trails. The scenery, fighters
 and choreography are generated from this project's own geometry and pose tracks.
 
 No external art, music, samples or unreviewed executable code is included. All artwork and

@@ -130,18 +130,19 @@ var C = {
   crater2: rgb(35, 35, 35)
 };
 var DUSK = {
-  zenith:rgb(24,18,45), cloud:rgb(43,31,65), violet:rgb(71,49,92),
-  haze:rgb(112,75,122), horizon:rgb(177,115,153), ember:rgb(226,155,170),
-  sun:rgb(255,214,176), backRidge:rgb(138,92,133), ridge:rgb(95,67,109),
-  darkRidge:rgb(62,46,83), rock:rgb(107,71,103), rockFace:rgb(135,86,117),
-  floor:rgb(168,104,132), floorLit:rgb(187,119,143), floorDark:rgb(116,74,108),
-  steel:rgb(86,62,103), edge:rgb(249,220,205), shadow:rgb(56,37,64),
-  blue:rgb(30,43,68), blueRear:rgb(54,66,93), blueLight:rgb(188,233,255),
-  red:rgb(255,231,180), redRear:rgb(209,146,125), redLight:rgb(255,247,213)
+  zenith:rgb(10,23,37), cloud:rgb(16,40,56), deepTeal:rgb(25,59,72),
+  haze:rgb(40,87,92), horizon:rgb(84,127,123), ember:rgb(151,174,143),
+  aurora:rgb(75,143,144), auroraEdge:rgb(137,196,169),
+  backRidge:rgb(69,103,102), ridge:rgb(40,76,83), darkRidge:rgb(29,53,67),
+  rock:rgb(47,72,81), rockFace:rgb(83,113,109),
+  floor:rgb(91,113,111), floorLit:rgb(124,149,138), floorDark:rgb(59,80,86),
+  steel:rgb(68,85,104), edge:rgb(248,234,200), shadow:rgb(26,42,55),
+  blue:rgb(17,37,68), blueRear:rgb(38,65,100), blueLight:rgb(185,239,255),
+  red:rgb(255,226,165), redRear:rgb(195,130,98), redLight:rgb(255,248,216)
 };
 if(!QUALITY_CUT){
   C.sky0=DUSK.zenith;
-  C.cloudA=DUSK.cloud; C.cloudB=DUSK.violet; C.cloudC=DUSK.haze;
+  C.cloudA=DUSK.cloud; C.cloudB=DUSK.deepTeal; C.cloudC=DUSK.haze;
   C.st0=DUSK.floorLit; C.st1=DUSK.rockFace; C.st2=DUSK.rock; C.st3=DUSK.shadow;
   C.crack=DUSK.darkRidge; C.crater=DUSK.shadow; C.crater2=DUSK.floorDark;
   C.dust0=DUSK.floorLit; C.dust1=DUSK.rockFace; C.dust2=DUSK.rock;
@@ -413,56 +414,99 @@ function blendColor(from,to,amount){
              Math.round(lerp((from>>>16)&255,(to>>>16)&255,amount)));
 }
 
-function drawDusk(t,silver){
-  var gy=SY(GROUND);
-  var tint=function(color,factor){return blendColor(color,SILVER.shadow,silver*factor);};
-  clear(tint(DUSK.zenith,.8));
-  rect(0,gy*.21,W,H,tint(DUSK.cloud,.52));
-  rect(0,gy*.40,W,H,tint(DUSK.violet,.56));
-  rect(0,gy*.58,W,H,tint(DUSK.haze,.48));
-  rect(0,gy*.76,W,H,tint(DUSK.horizon,.54));
-  rect(0,gy*.89,W,H,tint(DUSK.ember,.60));
-  var sunX=W*.74-cam.x*.10,sunY=gy*.66;
-  disc(sunX,sunY,29,blendColor(DUSK.sun,SILVER.light,silver));
-  for(var i=0;i<8;i++){
-    var r=rngFrom(hash32(i,706));
-    var y=gy*(.10+i*.087), x=-64+r()*354-cam.x*.19+t*.39, w=55+r()*133;
-    poly([[x,y+4],[x+w*.13,y+1],[x+w*.32,y+2],[x+w*.54,y-1],
-          [x+w*.71,y+1],[x+w,y+2],[x+w*.88,y+4],[x+w*.51,y+4],
-          [x+w*.31,y+6]],i<4 ? DUSK.zenith : DUSK.violet);
-    hline(Math.round(y+6),Math.round(x+w*.32),Math.round(x+w*.67),DUSK.haze);
-  }
-  ridgeLayer(gy-1,63,36,.16,DUSK.backRidge,11);
-  ridgeLayer(gy+1,49,24,.34,DUSK.ridge,17);
-  ridgeLayer(gy+5,23,12,.61,DUSK.darkRidge,23);
-  for(var j of [-145,-97,98,154]){
-    var ix=SX(j), w2=th(14), height=th(32+(j%3)*8);
-    poly([[ix-w2,gy],[ix-w2*.38,gy-height*.58],[ix-w2*.46,gy-height],
-          [ix+w2*.24,gy-height*.89],[ix+w2*.46,gy-height*.39],[ix+w2,gy]],DUSK.darkRidge);
-    poly([[ix-w2*.46,gy-height],[ix+w2*.24,gy-height*.89],[ix+w2*.46,gy-height*.39],
-          [ix-w2*.18,gy-3]],DUSK.rock);
+function drawAurora(t,gy,silver){
+  var drift=cam.x*.07+t*.12;
+  var ribbon=[[-.20,.23],[-.01,.48],[.18,.55],[.35,.49],[.56,.20],
+              [.71,.08],[.85,.14],[1.04,.38],[1.20,.41]];
+  for(var layer=0;layer<3;layer++){
+    var top=[],bottom=[];
+    for(var i=0;i<ribbon.length;i++){
+      var q=ribbon[i], x=q[0]*W-drift+layer*19;
+      var y=q[1]*gy+layer*9+Math.sin(t*.07+i*.8)*2.5;
+      var thick=(8+Math.sin(i*.74)*5)*(1-layer*.19);
+      top.push([x,y]);
+      bottom.unshift([x,y+thick]);
+    }
+    var tint=layer===0 ? DUSK.aurora : layer===1 ? DUSK.haze : DUSK.deepTeal;
+    poly(top.concat(bottom),blendColor(tint,SILVER.mid,silver*.6));
+    if(layer!==0) continue;
+    var rim=blendColor(DUSK.auroraEdge,SILVER.edge,silver*.7);
+    for(i=1;i<top.length;i++) line(top[i-1][0],top[i-1][1],top[i][0],top[i][1],rim,1);
   }
 }
 
-function drawSaltFlat(silver){
+function drawCauseway(gy){
+  var unit=Math.min(1.28,.58+cam.z*.27), horizon=gy-6;
+  var anchors=[[-194,43],[-150,51],[-107,56],[118,51],[166,61],[213,58]];
+  function distant(x){return Math.round(W/2+(x-cam.x*.54)*unit);}
+  for(var i=0;i<anchors.length;i++){
+    var a=anchors[i],x=distant(a[0]),top=horizon-a[1]*unit;
+    var width=9*unit, breakSide=i===2||i===5 ? -1 : 1;
+    var next=distant(a[0]+breakSide*(i===2||i===3?19:45));
+    poly([[x-width,horizon],[x-width*.68,top+5],[x-width*.92,top],
+          [x+width,top],[x+width*.58,top+13],[x+width*.83,horizon]],DUSK.darkRidge);
+    poly([[x-width*.92,top],[x,top],[x+width*.18,horizon],[x-width,horizon]],DUSK.ridge);
+    poly([[x-width,top],[next,top-2],[next-breakSide*6,top+2],
+          [next-breakSide*3,top+6],[x,top+8]],DUSK.darkRidge);
+    line(x-width,top,next-breakSide*4,top-2,DUSK.rockFace,1);
+    for(var j=1;j<4;j++){
+      var ledge=top+j*11*unit;
+      line(x-width*.56,ledge,x+width*.44,ledge+1,DUSK.ridge,1);
+    }
+  }
+}
+
+function drawAuroraArena(t,silver){
+  var gy=SY(GROUND);
+  var tint=function(color,factor){return blendColor(color,SILVER.shadow,silver*factor);};
+  clear(tint(DUSK.zenith,.8));
+  rect(0,gy*.30,W,H,tint(DUSK.cloud,.52));
+  rect(0,gy*.52,W,H,tint(DUSK.deepTeal,.50));
+  rect(0,gy*.71,W,H,tint(DUSK.haze,.48));
+  rect(0,gy*.86,W,H,tint(DUSK.horizon,.50));
+  for(var i=0;i<32;i++){
+    var r=rngFrom(hash32(i,792));
+    var x=Math.floor(r()*W+W-cam.x*.04)%W,y=Math.floor(r()*gy*.53);
+    px(x,y,i%7===0 ? DUSK.ember : DUSK.haze);
+  }
+  drawAurora(t,gy,silver);
+  ridgeLayer(gy-2,95,27,.16,DUSK.backRidge,11);
+  ridgeLayer(gy+1,72,17,.34,DUSK.ridge,17);
+  drawCauseway(gy);
+  for(var j of [-164,-87,98,155]){
+    var ix=SX(j), w=th(16), height=th(j%2===0 ? 17 : 25);
+    poly([[ix-w,gy],[ix-w*.58,gy-height*.48],[ix-w*.69,gy-height*.83],
+          [ix+w*.16,gy-height],[ix+w*.52,gy-height*.51],[ix+w,gy]],DUSK.darkRidge);
+    poly([[ix-w*.69,gy-height*.83],[ix+w*.16,gy-height],[ix+w*.52,gy-height*.51],
+          [ix-w*.35,gy-height*.61]],DUSK.rockFace);
+  }
+}
+
+function drawBasalt(silver){
   var gy=SY(GROUND);
   var flat=blendColor(DUSK.floor,SILVER.floor,silver);
   var light=blendColor(DUSK.floorLit,SILVER.edge,silver*.48);
-  rect(0,gy,W,H-gy,flat);
-  hline(gy,0,W-1,light);
-  for(var i=0;i<6;i++){
-    var depth=(i+1)/6, y=Math.round(gy+depth*depth*(H-gy));
-    var stride=33+depth*49, left=Math.floor((cam.x-W/cam.z/2)/stride)-1;
-    for(var k=left;k<left+Math.ceil(W/(stride*cam.z))+3;k++){
-      var r=rngFrom(hash32(i,k+640)),x=SX(k*stride+r()*stride*.6);
-      var w=th(5+r()*stride*.36);
-      poly([[x,y],[x+w*.54,y-1],[x+w,y],[x+w*.64,y+1],[x+w*.11,y+1]],i%3 ? light : DUSK.floorDark);
-      if(i<3 || r()<.47) continue;
-      var kx=x+w*.38, ky=y+3;
-      line(x,y,kx,ky,DUSK.floorDark,1);
-      line(kx,ky,kx+w*.46,ky+Math.ceil(depth*4),DUSK.floorDark,1);
+  rect(0,gy,W,H-gy,DUSK.floorDark);
+  // Broad basalt plates are separated by dark joints and pale fractured edges.
+  for(var row=0;row<5;row++){
+    var d0=row/5,d1=(row+1)/5;
+    var top=gy+(H-gy)*d0*d0,bottom=gy+(H-gy)*d1*d1;
+    var stride=34+row*13, left=Math.floor((cam.x-W/cam.z/2)/stride)-2;
+    for(var k=left;k<left+Math.ceil(W/(stride*cam.z))+5;k++){
+      var r=rngFrom(hash32(row,k+640)),x=SX((k+(row%2)*.47)*stride);
+      var w=cam.z*stride,cut=.08+r()*.12;
+      var a=[x+w*cut,top],b=[x+w*.82,top+r()*2];
+      var c=[x+w*(.90+r()*.12),bottom-1],e=[x-w*.05,bottom-1];
+      poly([a,b,c,e],blendColor(flat,DUSK.floorDark,r()*.36));
+      line(a[0],a[1],b[0],b[1],row%3===0 ? light : DUSK.rockFace,1);
+      if(row>=2 && r()>.48){
+        var seam=x+w*.45,y=lerp(top,bottom,.52);
+        line(seam-w*.19,y-2,seam,y,DUSK.floorDark,1);
+        line(seam,y,seam+w*.27,y+2,DUSK.floorDark,1);
+      }
     }
   }
+  hline(gy,0,W-1,light);
 }
 
 /* =========================================================================
@@ -2102,6 +2146,18 @@ function drawAllCraters(t){
 
 // The smear is the swept ribbon of the actual weapon, assembled from previous
 // subframe poses. Its width grows with swing speed and vanishes on a hold.
+function dashStrokes(sk,pal){
+  var speed=Math.abs(sk.speed);
+  if(speed<42) return;
+  var tip=SP(sk.hip), direction=Math.sign(sk.speed);
+  var extent=th(clamp((speed-34)*.36,5,25));
+  for(var i=0;i<3;i++){
+    var x=tip[0]-direction*th(5+i*3);
+    var y=tip[1]-th(2+i*3);
+    line(x,y,x-direction*extent*(1-i*.21),y-(i===0?1:0),i===0 ? pal.dark : DUSK.rockFace,1);
+  }
+}
+
 function bladeTrail(tr,ct,sk,palette){
   var prev=sampleFighter(tr,ct-1/POSE_FPS);
   var speed = Math.hypot(sk.tip.x-prev.tip.x,sk.tip.y-prev.tip.y);
@@ -2151,9 +2207,9 @@ function drawFrame(frame){
   updateCamera(ct,t);
   if(QUALITY_CUT){
     drawSky(); drawMoon(ct); drawClouds(ct); drawRuins();
-  } else drawDusk(ct,silver);
+  } else drawAuroraArena(ct,silver);
   if (!QUALITY_CUT) drawMeteorShower(filmToStory(ct));
-  if(QUALITY_CUT) drawFloor(); else drawSaltFlat(silver);
+  if(QUALITY_CUT) drawFloor(); else drawBasalt(silver);
   if (!QUALITY_CUT) drawPillar(filmToStory(ct));
   drawAllCraters(ct);
   drawShock(ct);
@@ -2166,6 +2222,7 @@ function drawFrame(frame){
   drawShadow(bs); drawShadow(rs);
   bladeTrail(blueTrack,ct,bs,PAL_BLUE);
   var redPal=silver ? fadedScarf(PAL_RED,silver) : PAL_RED;
+  if(!QUALITY_CUT){ dashStrokes(bs,PAL_BLUE); dashStrokes(rs,redPal); }
   bladeTrail(redTrack,ct,rs,redPal);
   drawFighter(bs,PAL_BLUE,{t:ct,seed:1.7});
   drawFighter(rs,redPal,{t:ct,seed:4.2});

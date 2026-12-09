@@ -11,7 +11,7 @@ helper and CI. Read this file fully before any change.
 - 320×180 internal framebuffer, nearest-neighbour only, 120 FPS, exactly 2,700 frames
   (0–2699), exactly 22.500 s. Delivery time is `frameIndex / 120`. The existing pose
   timeline samples at `frameIndex / 30`. The five-second review cut plays at 30 FPS.
-- Dusk palette, small stick fighters with matching proportions, readable warm and cool
+- Aurora-lit basalt arena, small stick fighters with matching proportions, readable warm and cool
   silhouettes, and an oversized greatsword. Bloodless. The review cut uses monochrome scenery.
 - Deterministic rendering: every draw derives from the frame index, the seeded RNG and the
   event tables. No `Math.random`, `Date.now` or `requestAnimationFrame` inside rendering.
