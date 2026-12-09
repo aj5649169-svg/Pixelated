@@ -11,7 +11,7 @@ existing track.
 
 ## Rules
 
-1. **One pre-rendered master.** Synthesize exactly 3,600,000 samples per channel at 48 kHz
+1. **One pre-rendered master.** Synthesize exactly 4,320,000 samples per channel at 48 kHz
    into two `Float32Array`s, once, from the cue table. Play it through one `AudioBuffer`
    source. Never schedule hundreds of live nodes per frame.
 2. **Deterministic noise.** A seeded PRNG per cue id, not `Math.random`. Same cue → same
@@ -34,7 +34,7 @@ existing track.
    space for them by pulling down the ambient bed during the windup.
 7. **Offline export.** `renderAudioWav()` returns a 16-bit PCM stereo WAV (44-byte header) of
    the same buffer, needing no audio device. The UI mute state must not affect it.
-8. **Support the action.** Wind bed fades in at 0 s, dips before big swings, ends before 75 s
+8. **Support the action.** Wind bed fades in at 0 s, dips before big swings, ends before 90 s
    with a real decay to silence, not an abrupt cut.
 
 ## Checklist

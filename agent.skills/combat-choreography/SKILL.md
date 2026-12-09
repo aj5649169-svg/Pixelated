@@ -33,7 +33,7 @@ then sampled deterministically.
 7. **Weight.** Blue: low stance, two hands, long windups, bigger follow-through. Red: upright,
    one-hand, tight footwork, frequent direction changes. Both defend, both recover.
 8. **Beats breathe.** Insert 0.4–0.8 s stance/recovery beats between exchanges; do not fill
-   75 s with constant max-speed swinging.
+   90 s with constant max-speed swinging.
 
 ## Checklist
 - No foot slides while planted; no floating hips.

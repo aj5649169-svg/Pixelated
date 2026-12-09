@@ -12,7 +12,7 @@ mkdirSync(dir, { recursive: true });
 const { browser, page, errors, remote } = await openFilm({ viewport: { width: 960, height: 540 } });
 await page.evaluate(() => window.setExportMode(true));
 
-console.log('timeline: full render 0..2249');
+console.log('timeline: full render 0..2699');
 const all = await page.evaluate(() => {
   const bad = [];
   for (let i = 0; i < window.getFrameCount(); i++) {
@@ -22,16 +22,16 @@ const all = await page.evaluate(() => {
   }
   return bad;
 });
-if (!ok(all.length === 0, 'all 2250 frames render without error' + (all.length ? ' — ' + all[0] : ''))) fails++;
+if (!ok(all.length === 0, 'all 2700 frames render without error' + (all.length ? ' — ' + all[0] : ''))) fails++;
 
 const hashes = await page.evaluate(() => {
   const out = [];
-  for (const i of [0, 30, 300, 840, 1800, 2249]) { window.renderFrame(i); out.push(window.getFrameHash()); }
+  for (const i of [0, 30, 300, 840, 1800, 2699]) { window.renderFrame(i); out.push(window.getFrameHash()); }
   return out;
 });
 const repeat = await page.evaluate(() => {
   const out = [];
-  for (const i of [2249, 1800, 840, 300, 30, 0]) { window.renderFrame(i); out.push(window.getFrameHash()); }
+  for (const i of [2699, 1800, 840, 300, 30, 0]) { window.renderFrame(i); out.push(window.getFrameHash()); }
   return out.reverse();
 });
 if (!ok(JSON.stringify(hashes) === JSON.stringify(repeat), 'shuffled order reproduces identical frame hashes')) fails++;
@@ -44,7 +44,7 @@ const joints = await page.evaluate(() => {
   const grip = [];
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   let previous;
-  for (let f = 0; f < 2250; f++) {
+  for (let f = 0; f < 2700; f++) {
     const s = window.getFrameState(f);
     for (const who of ['blue', 'red']) {
       const w = s[who];
@@ -54,7 +54,7 @@ const joints = await page.evaluate(() => {
         else if (Math.abs(p.x) > 420 || p.y > 90 || p.y < -260) bad.push(`${f} ${who}.${k} out of world bounds (${p.x},${p.y})`);
       }
       if (!isFinite(w.len) || w.len <= 0) bad.push(`${f} ${who} bad blade length`);
-      if (w.two === 1 && Math.abs(distance(w.hand, w.handB) - 4.4) > 0.20) grip.push(f);
+      if (w.two === 1 && Math.abs(distance(w.hand, w.handB) - 4.4 * w.scale) > 0.20) grip.push(f);
       // A very fast swing may move the tip more than half a normal blade in a
       // frame. An entire blade length is a discontinuity at this film's timing.
       if (previous && distance(w.tip, previous[who].tip) > 28) jumps.push([f, who]);
@@ -71,15 +71,15 @@ if (!ok(joints.jumps.length === 0, 'no large one-frame blade tip jumps ' + joint
 if (!ok(joints.grip.length === 0, 'both hands keep their grip spacing ' + joints.grip.slice(0, 5).join(','))) fails++;
 
 // Weapon transformation and dodge clearance
-const blueGiant = await page.evaluate(() => window.getFrameState(Math.round(26.7 * 30)).blue.len);
+const blueGiant = await page.evaluate(() => window.getFrameState(Math.round(31.7 * 30)).blue.len);
 if (!ok(blueGiant > 60, `blue greatsword grows past 60 units (${blueGiant.toFixed(1)})`)) fails++;
-const blueFinal = await page.evaluate(() => window.getFrameState(2200).blue.len);
+const blueFinal = await page.evaluate(() => window.getFrameState(2650).blue.len);
 if (!ok(blueFinal <= 40, 'blue blade returns to normal size by the end')) fails++;
-const redEnergy = await page.evaluate(() => window.getFrameState(Math.round(56.6 * 30)).red);
+const redEnergy = await page.evaluate(() => window.getFrameState(Math.round(71.8 * 30)).red);
 if (!ok(redEnergy.mode === 'energy' && redEnergy.len > 40, 'red fuses a long energy blade')) fails++;
 
 const dodge = await page.evaluate(() => {
-  const impact = window.getCueManifest().cues.find(c => c.blade && c.time > 27 && c.time < 30);
+  const impact = window.getCueManifest().cues.find(c => c.blade && c.time > 32 && c.time < 35);
   const s = window.getFrameState(impact.frame + 9);
   const crater = s.craters.find(c => c.t === impact.time);
   return { redX: s.red.hip.x, craterX: crater.x, bladeY: window.getFrameState(impact.frame).blue.tip.y };
@@ -90,7 +90,7 @@ if (!ok(Math.abs(dodge.redX - dodge.craterX) > 14 && Math.abs(dodge.bladeY) < 0.
 const manifest = await page.evaluate(() => window.getCueManifest());
 const ids = new Set(manifest.cues.map(c => c.id));
 if (!ok(ids.size === manifest.cues.length, 'cue ids unique')) fails++;
-if (!ok(manifest.cues.every(c => c.time >= 0 && c.time <= 75), 'every cue inside 0..75 s')) fails++;
+if (!ok(manifest.cues.every(c => c.time >= 0 && c.time <= 90), 'every cue inside 0..90 s')) fails++;
 // The sparking point must lie inside both rasterized blade silhouettes. These
 // vertices come from the same skeleton and outline function used by drawFrame.
 const contacts = await page.evaluate(() => {
@@ -127,7 +127,7 @@ if (!ok(contacts.misses.length === 0,
   `sparks lie inside both blades at the exported clash frames (worst centerline gap ${contacts.maxGap.toFixed(3)}) ${contacts.misses[0] ?? ''}`)) fails++;
 if (!ok(contacts.floorMisses.length === 0, 'blade impacts touch the floor on the cue frame')) fails++;
 const split = manifest.clashes.find(c => c.type === 'ultSlash');
-if (!ok(!!split && Math.abs(split.x - 44) < 6 && Math.abs(split.y + 60) < 14 && split.bladeGap < 0.6,
+if (!ok(!!split && Math.abs(split.x - 51.04) < 0.1 && Math.abs(split.y + 43.80) < 0.1 && split.bladeGap < 0.6,
   `Red’s blade goes through the meteor (${split?.bladeGap.toFixed(3)} unit gap)`)) fails++;
 const between = await page.evaluate(() => {
   const out = [];
@@ -144,7 +144,7 @@ if (!ok(between.length === 0, 'every blade clash happens between the two fighter
 if (!ok(manifest.clashes.length >= 10, `clash set is populated (${manifest.clashes.length})`)) fails++;
 
 const persist = await page.evaluate(() => {
-  const s = window.getFrameState(2249);
+  const s = window.getFrameState(2699);
   return s.craters.length;
 });
 if (!ok(persist >= 4, `craters persist to the last frame (${persist})`)) fails++;
@@ -152,8 +152,8 @@ if (!ok(persist >= 4, `craters persist to the last frame (${persist})`)) fails++
 // Contact sheets: every second plus key beats
 console.log('timeline: writing contact frames');
 const shots = [];
-for (let s = 0; s < 75; s++) shots.push(s * 30);
-for (const f of [271, 285, 841, 846, 995, 1000, 1500, 1504, 2010, 2016]) shots.push(f);
+for (let s = 0; s < 90; s++) shots.push(s * 30);
+for (const f of [419, 422, 994, 995, 997, 1661, 1824, 1940, 2542, 2543]) shots.push(f);
 let shotCount = 0;
 for (const f of shots) {
   const dataUrl = await page.evaluate((i) => { window.renderFrame(i); return document.getElementById('view').toDataURL('image/png'); }, f);

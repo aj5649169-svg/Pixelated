@@ -81,7 +81,7 @@ jobs:
       - name: Build contact sheet
         run: |
           if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
-          ffmpeg -y -loglevel error -pattern_type glob -i 'artifacts/frames/f*.png' -filter_complex "tile=5x17" -frames:v 1 artifacts/contact-sheet.png
+          ffmpeg -y -loglevel error -pattern_type glob -i 'artifacts/frames/f*.png' -filter_complex "tile=5x20" -frames:v 1 artifacts/contact-sheet.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -131,7 +131,7 @@ jobs:
           retention-days: 30
 
   export-full:
-    name: full film export (75 s)
+    name: full film export (90 s)
     runs-on: ubuntu-24.04
     needs: [timeline, audio]
     timeout-minutes: 45
@@ -155,9 +155,9 @@ jobs:
               -filter_complex '[0:v]scale=640:360:flags=neighbor[a];[1:v]scale=640:360:flags=neighbor[b];[a][b]hstack' \
               -frames:v 1 "$RUNNER_TEMP/$3.png"
           }
-          compare 9.000 9.000 opening
-          compare 28.120 28.166 greatsword
-          compare 69.420 69.600 finale
+          compare 9.000 14.000 opening
+          compare 28.120 33.166 greatsword
+          compare 69.420 84.766 finale
           ffmpeg -y -loglevel error -i "$RUNNER_TEMP/opening.png" -i "$RUNNER_TEMP/greatsword.png" \
             -i "$RUNNER_TEMP/finale.png" -filter_complex 'vstack=inputs=3' -frames:v 1 artifacts/before-after.png
       - uses: actions/upload-artifact@v4

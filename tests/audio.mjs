@@ -21,7 +21,7 @@ const dataBytes = buf.readUInt32LE(40);
 if (!ok(channels === 2, `stereo (${channels})`)) fails++;
 if (!ok(rate === 48000, `48 kHz (${rate})`)) fails++;
 if (!ok(bits === 16, `16-bit PCM (${bits})`)) fails++;
-if (!ok(dataBytes === 48000 * 75 * 2 * 2, `exactly 3,600,000 frames/channel (${dataBytes / 4})`)) fails++;
+if (!ok(dataBytes === 48000 * 90 * 2 * 2, `exactly 4,320,000 frames/channel (${dataBytes / 4})`)) fails++;
 if (!ok(buf.length === 44 + dataBytes, 'no trailing garbage')) fails++;
 
 // Measure the real PCM, not an estimate.
@@ -77,13 +77,13 @@ for (const c of key) {
 }
 if (!ok(covered >= key.length - 1, `${covered}/${key.length} major cues have audible energy within 100 ms` + (missing[0] ? ' — silent: ' + missing[0] : ''))) fails++;
 
-// Tail must decay to near silence before 75 s, and the bed must start early.
+// Tail must decay to near silence before 90 s, and the bed must start early.
 const tail = [];
 for (let i = n - 4800; i < n; i++) {
   tail.push(Math.abs(buf.readInt16LE(44 + i * 4) / 32768));
 }
 const tailPeak = Math.max(...tail);
-if (!ok(tailPeak < 0.12, `tail decays before 75 s (peak ${tailPeak.toFixed(3)})`)) fails++;
+if (!ok(tailPeak < 0.12, `tail decays before 90 s (peak ${tailPeak.toFixed(3)})`)) fails++;
 const early = winPeak.slice(0, 60).reduce((a, b) => Math.max(a, b), 0);
 if (!ok(early > 0.02, `wind bed fades in from the start (peak ${early.toFixed(3)})`)) fails++;
 

@@ -17,7 +17,7 @@ let FFPROBE = process.env.FFPROBE_PATH || 'ffprobe';
 try { FFMPEG = process.env.FFMPEG_PATH || require('@ffmpeg-installer/ffmpeg').path; } catch { /* fall back to PATH */ }
 try { FFPROBE = process.env.FFPROBE_PATH || require('@ffprobe-installer/ffprobe').path; } catch { /* fall back to PATH */ }
 
-const FPS = 30, W = 320, H = 180, FRAMES = 2250, SR = 48000;
+const FPS = 30, W = 320, H = 180, FRAMES = 2700, SR = 48000;
 
 function parseArgs(argv) {
   const a = { out: 'pixel_duel.mp4', preview: false, qualityGate: false, start: 0, count: FRAMES, scale: '1920:1080', keepWav: false };

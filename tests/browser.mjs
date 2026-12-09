@@ -9,7 +9,7 @@ console.log('browser: desktop 1280x800');
 const meta = await page.evaluate(() => ({
   frames: window.getFrameCount(), duration: window.getDuration(), fps: window.getFPS()
 }));
-if (!ok(meta.frames === 2250 && meta.duration === 75 && meta.fps === 30, 'API metadata 2250 / 75 / 30')) fails++;
+if (!ok(meta.frames === 2700 && meta.duration === 90 && meta.fps === 30, 'API metadata 2700 / 90 / 30')) fails++;
 
 // Play advances, pause holds
 await page.click('#btnStart');

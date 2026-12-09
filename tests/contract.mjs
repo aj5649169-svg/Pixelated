@@ -43,8 +43,8 @@ if (m) {
 }
 
 // 3. timing constants
-check('FRAMES = 2250', /\bFRAMES\s*=\s*2250\b/.test(html));
-check('DURATION = 75', /\bDURATION\s*=\s*75\b/.test(html));
+check('FRAMES = 2700', /\bFRAMES\s*=\s*2700\b/.test(html));
+check('DURATION = 90', /\bDURATION\s*=\s*90\b/.test(html));
 check('FPS = 30', /\bFPS\s*=\s*30\b/.test(html));
 check('sample rate 48000', /\bSR\s*=\s*48000\b/.test(html));
 check('internal framebuffer 320x180', /\bW\s*=\s*320\b/.test(html) && /\bH\s*=\s*180\b/.test(html));

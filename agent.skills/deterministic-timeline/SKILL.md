@@ -1,6 +1,6 @@
 ---
 name: deterministic-timeline
-description: Build a frame-indexed, seeded, fully reproducible 75-second timeline with an event table and persistent destruction. Use when adding time-based state, randomness, damage, particles or export behaviour in pixel_duel.html.
+description: Build a frame-indexed, seeded, fully reproducible 90-second timeline with an event table and persistent destruction. Use when adding time-based state, randomness, damage, particles or export behaviour in pixel_duel.html.
 ---
 
 # deterministic-timeline
@@ -26,7 +26,7 @@ makes export and visual regression possible.
 5. **Analytic particles.** Position = `f(eventSeed, age)` with bounded count and lifetime.
    No particle integrator with per-frame accumulation.
 6. **Slow motion remaps sampling, not duration.** Local time warp stretches the sampled
-   interval; the global 75 s and the frame count never change. Hitstop is a 2–4 frame hold
+   interval; the global 90 s and the frame count never change. Hitstop is a 2–4 frame hold
    applied to the choreography clock. Map each event onto an integer presentation frame
    once. Evaluate contact through the renderer’s sampler and schedule the audio and
    short-lived sparks on presentation time so the hold cannot desynchronize the hit.
@@ -35,6 +35,6 @@ makes export and visual regression possible.
    test flake.
 
 ## Checklist
-- `getCueManifest()` reproduces the event table with unique ids inside 0–75 s.
-- Craters, debris and broken pillars are still present at frame 2249.
+- `getCueManifest()` reproduces the event table with unique ids inside 0–90 s.
+- Craters, debris and broken pillars are still present at frame 2699.
 - No render path touches wall-clock time or an unseeded RNG.

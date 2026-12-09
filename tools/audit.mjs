@@ -86,7 +86,7 @@ for (const s of data.st){
   if (up && !open) open = { t: +s.time.toFixed(2) };
   if (!up && open){ open.end = +s.time.toFixed(2); air.push(open); open = null; }
 }
-if (open) { open.end = 75; air.push(open); }
+if (open) { open.end = 90; air.push(open); }
 console.log(air);
 
 console.log('\n== clashes ==');
