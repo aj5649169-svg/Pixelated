@@ -404,16 +404,26 @@ function ridgeLayer(y,spacing,relief,parallax,color,seed){
   poly(points,color);
 }
 
-function drawDusk(t){
+var SILVER={light:rgb(235,249,255), edge:rgb(173,217,237), mid:rgb(102,143,176),
+  shadow:rgb(32,41,67), floor:rgb(112,128,151)};
+
+function blendColor(from,to,amount){
+  return rgb(Math.round(lerp(from&255,to&255,amount)),
+             Math.round(lerp((from>>>8)&255,(to>>>8)&255,amount)),
+             Math.round(lerp((from>>>16)&255,(to>>>16)&255,amount)));
+}
+
+function drawDusk(t,silver){
   var gy=SY(GROUND);
-  clear(DUSK.zenith);
-  rect(0,gy*.21,W,H,DUSK.cloud);
-  rect(0,gy*.40,W,H,DUSK.violet);
-  rect(0,gy*.58,W,H,DUSK.haze);
-  rect(0,gy*.76,W,H,DUSK.horizon);
-  rect(0,gy*.89,W,H,DUSK.ember);
+  var tint=function(color,factor){return blendColor(color,SILVER.shadow,silver*factor);};
+  clear(tint(DUSK.zenith,.8));
+  rect(0,gy*.21,W,H,tint(DUSK.cloud,.52));
+  rect(0,gy*.40,W,H,tint(DUSK.violet,.56));
+  rect(0,gy*.58,W,H,tint(DUSK.haze,.48));
+  rect(0,gy*.76,W,H,tint(DUSK.horizon,.54));
+  rect(0,gy*.89,W,H,tint(DUSK.ember,.60));
   var sunX=W*.74-cam.x*.10,sunY=gy*.66;
-  disc(sunX,sunY,29,DUSK.sun);
+  disc(sunX,sunY,29,blendColor(DUSK.sun,SILVER.light,silver));
   for(var i=0;i<8;i++){
     var r=rngFrom(hash32(i,706));
     var y=gy*(.10+i*.087), x=-64+r()*354-cam.x*.19+t*.39, w=55+r()*133;
@@ -434,17 +444,19 @@ function drawDusk(t){
   }
 }
 
-function drawSaltFlat(){
+function drawSaltFlat(silver){
   var gy=SY(GROUND);
-  rect(0,gy,W,H-gy,DUSK.floor);
-  hline(gy,0,W-1,DUSK.floorLit);
+  var flat=blendColor(DUSK.floor,SILVER.floor,silver);
+  var light=blendColor(DUSK.floorLit,SILVER.edge,silver*.48);
+  rect(0,gy,W,H-gy,flat);
+  hline(gy,0,W-1,light);
   for(var i=0;i<6;i++){
     var depth=(i+1)/6, y=Math.round(gy+depth*depth*(H-gy));
     var stride=33+depth*49, left=Math.floor((cam.x-W/cam.z/2)/stride)-1;
     for(var k=left;k<left+Math.ceil(W/(stride*cam.z))+3;k++){
       var r=rngFrom(hash32(i,k+640)),x=SX(k*stride+r()*stride*.6);
       var w=th(5+r()*stride*.36);
-      poly([[x,y],[x+w*.54,y-1],[x+w,y],[x+w*.64,y+1],[x+w*.11,y+1]],i%3 ? DUSK.floorLit : DUSK.floorDark);
+      poly([[x,y],[x+w*.54,y-1],[x+w,y],[x+w*.64,y+1],[x+w*.11,y+1]],i%3 ? light : DUSK.floorDark);
       if(i<3 || r()<.47) continue;
       var kx=x+w*.38, ky=y+3;
       line(x,y,kx,ky,DUSK.floorDark,1);
@@ -1960,7 +1972,7 @@ function drawSparks(t){
 function drawShock(t){
   for (var i = 0; i < EVENTS.length; i++){
     var e = EVENTS[i];
-    if (e.type !== 'shock') continue;
+    if (e.type !== 'shock' || e.flash) continue;
     var age = t - e.t;
     if (age < 0 || age > 0.75) continue;
     var r = (e.r || 40) * (0.18 + Math.pow(age / 0.75, 0.7));
@@ -1981,6 +1993,50 @@ function drawShock(t){
     dither(cx - rr, gy - domeH, rr * 2, domeH + 2, C.dust2, lvl);
     if (age < 0.2) hline(gy, cx - rr, cx + rr, C.spark);
   }
+}
+
+// A slanted fault radiates from the real blade contact, then its facets drift
+// apart. The blade silhouettes are drawn over it, so the contact stays visible.
+function drawFinaleFracture(contact,age){
+  if(age<0 || age>2.5) return;
+  var x=SX(contact.x),y=SY(contact.y),floor=SY(GROUND);
+  var reveal=smooth(clamp((age+.02)/.31,0,1));
+  var dissipate=1-smooth(clamp((age-.88)/1.50,0,1));
+  var width=W*(.44+.15*reveal), height=H*(.13+.16*reveal);
+  var fine=Math.max(1,Math.round(2*dissipate));
+  var zig=[[-1,-.96],[-.72,-.60],[-.59,-.64],[-.38,-.25],[-.22,-.32],
+           [-.09,-.04],[0,0],[.17,.22],[.31,.18],[.58,.47],[.82,.63],[1,.73]];
+  var fracture=zig.map(function(p){return [x+p[0]*width,y+p[1]*height];});
+  for(var j=0;j+1<fracture.length;j++){
+    var a=fracture[j],b=fracture[j+1],gain=dissipate*(1-Math.abs(j-5)/7);
+    if(gain<.11) continue;
+    var depth=(1+10*reveal)*gain;
+    poly([a,b,[b[0]+depth*.5,b[1]+depth],[a[0]-depth*.6,a[1]+depth*.6]],
+         age<.45 ? SILVER.mid : SILVER.shadow);
+    line(a[0],a[1],b[0],b[1],gain>.36 ? SILVER.light : SILVER.mid,fine);
+  }
+  var r=rngFrom(hash32(contact.id,172));
+  for(var i=0;i<12;i++){
+    var spread=(r()-.5)*280, drift=(r()-.5)*85, fall=12+r()*43;
+    var dx=spread*reveal+drift*age, dy=dx*.31+fall*age*.48;
+    var size=(1.8+r()*6)*dissipate;
+    if(size<1) continue;
+    var cx=x+dx,cy=y+dy;
+    poly([[cx-size,cy+size*.37],[cx+size*.7,cy-size*.77],
+          [cx+size*.36,cy+size*.85]],i%3===0 ? SILVER.light : SILVER.mid);
+  }
+  var reach=W*.47*reveal;
+  for(var side of [-1,1]){
+    line(x,floor,x+side*reach*.53,floor+1,SILVER.edge,fine);
+    line(x+side*reach*.56,floor+1,x+side*reach,floor+4,SILVER.mid,1);
+  }
+}
+
+function fadedScarf(pal,silver){
+  return {scarf:blendColor(pal.scarf,SILVER.edge,silver),
+    glow:blendColor(pal.glow,SILVER.light,silver),
+    dark:blendColor(pal.dark,SILVER.mid,silver),
+    body:pal.body,rear:pal.rear,rim:pal.rim};
 }
 
 function drawMeteorShower(t){
@@ -2089,15 +2145,19 @@ function frameFighters(frame){
 
 function drawFrame(frame){
   var sample=frameFighters(frame),t=sample.poseTime,ct=sample.t;
+  var climax=CLASHES.find(function(c){return c.type==='ultClash';});
+  var age=climax ? (frame-climax.frame)/POSE_FPS : -1;
+  var silver=smooth(clamp(age/.85,0,1));
   updateCamera(ct,t);
   if(QUALITY_CUT){
     drawSky(); drawMoon(ct); drawClouds(ct); drawRuins();
-  } else drawDusk(ct);
+  } else drawDusk(ct,silver);
   if (!QUALITY_CUT) drawMeteorShower(filmToStory(ct));
-  if(QUALITY_CUT) drawFloor(); else drawSaltFlat();
+  if(QUALITY_CUT) drawFloor(); else drawSaltFlat(silver);
   if (!QUALITY_CUT) drawPillar(filmToStory(ct));
   drawAllCraters(ct);
   drawShock(ct);
+  if(climax) drawFinaleFracture(climax,age);
 
   var blueTrack = QUALITY_CUT ? GATE_B : TR_BLUE;
   var redTrack = QUALITY_CUT ? GATE_R : TR_RED;
@@ -2105,9 +2165,10 @@ function drawFrame(frame){
 
   drawShadow(bs); drawShadow(rs);
   bladeTrail(blueTrack,ct,bs,PAL_BLUE);
-  bladeTrail(redTrack,ct,rs,PAL_RED);
-  drawFighter(bs, PAL_BLUE, { t: ct, seed: 1.7 });
-  drawFighter(rs, PAL_RED, { t: ct, seed: 4.2 });
+  var redPal=silver ? fadedScarf(PAL_RED,silver) : PAL_RED;
+  bladeTrail(redTrack,ct,rs,redPal);
+  drawFighter(bs,PAL_BLUE,{t:ct,seed:1.7});
+  drawFighter(rs,redPal,{t:ct,seed:4.2});
 
   if (!QUALITY_CUT) drawMeteors(filmToStory(ct));
   drawDebris(ct);

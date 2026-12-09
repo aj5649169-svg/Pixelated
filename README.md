@@ -6,6 +6,7 @@ all audio are generated in code. It works offline, with no network, no CDN and n
 - 320 × 180 internal framebuffer, chunky pixels, nearest-neighbour upscale
 - Exactly 22.500 s at 120 FPS = 2,700 original pose samples
 - The main cut has small silhouettes, an oversized greatsword and a layered dusk landscape.
+  The finale uses an angular silver-blue fracture at the final blade contact.
   The five-second review cut keeps its original framing and 30 FPS playback.
 - 48 kHz stereo soundtrack, synthesized deterministically when the page loads
 - Blue: heavy greatsword, giant blade and meteor power. Red: fast katana, dual blades and
