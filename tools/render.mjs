@@ -20,16 +20,18 @@ try { FFPROBE = process.env.FFPROBE_PATH || require('@ffprobe-installer/ffprobe'
 const FPS = 30, W = 320, H = 180, FRAMES = 2250, SR = 48000;
 
 function parseArgs(argv) {
-  const a = { out: 'pixel_duel.mp4', preview: false, start: 0, count: FRAMES, scale: '1920:1080', keepWav: false };
+  const a = { out: 'pixel_duel.mp4', preview: false, qualityGate: false, start: 0, count: FRAMES, scale: '1920:1080', keepWav: false };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
     if (k === '--preview') a.preview = true;
+    else if (k === '--quality-gate') a.qualityGate = true;
     else if (k === '--out') a.out = argv[++i];
     else if (k === '--frames') { const [s, e] = String(argv[++i]).split('-').map(Number); a.start = s; a.count = e - s + 1; }
     else if (k === '--count') a.count = Number(argv[++i]);
     else if (k === '--scale') a.scale = argv[++i];
     else if (k === '--keep-wav') a.keepWav = true;
   }
+  if (a.qualityGate) { a.start = 0; a.count = 5 * FPS; }
   if (a.preview && a.count === FRAMES) { a.start = 0; a.count = 180; }
   return a;
 }
@@ -54,12 +56,15 @@ async function main() {
     if (!/^(file:|data:|blob:)/.test(u)) throw new Error('unexpected runtime network request: ' + u);
   });
 
-  await page.goto(pathToFileURL(join(root, 'pixel_duel.html')).href, { waitUntil: 'load' });
+  const film = pathToFileURL(join(root, 'pixel_duel.html'));
+  if (args.qualityGate) film.hash = 'quality-gate';
+  await page.goto(film.href, { waitUntil: 'load' });
   await page.waitForFunction(() => window.PixelDuel && window.PixelDuel.ready === true, { timeout: 30000 });
   const meta = await page.evaluate(() => ({
     frames: window.getFrameCount(), duration: window.getDuration(), fps: window.getFPS()
   }));
-  if (meta.frames !== FRAMES || meta.duration !== 75 || meta.fps !== 30) {
+  const sourceFrames = args.qualityGate ? 5 * FPS : FRAMES;
+  if (meta.frames !== sourceFrames || meta.duration !== sourceFrames / FPS || meta.fps !== FPS) {
     throw new Error('API metadata mismatch: ' + JSON.stringify(meta));
   }
   await page.evaluate(() => window.setExportMode(true));
@@ -72,10 +77,10 @@ async function main() {
     return btoa(s);
   });
   let wavBuf = Buffer.from(wavB64, 'base64');
-  if (wavBuf.length !== 44 + SR * 75 * 4) throw new Error('WAV byte length wrong: ' + wavBuf.length);
+  if (wavBuf.length !== 44 + SR * meta.duration * 4) throw new Error('WAV byte length wrong: ' + wavBuf.length);
 
   // Trim audio to the exported interval (PCM16 stereo).
-  if (args.start !== 0 || args.count !== FRAMES) {
+  if (args.start !== 0 || args.count !== sourceFrames) {
     const s0 = args.start * (SR / FPS), n = args.count * (SR / FPS);
     const body = wavBuf.subarray(44 + s0 * 4, 44 + (s0 + n) * 4);
     const head = Buffer.from(wavBuf.subarray(0, 44));

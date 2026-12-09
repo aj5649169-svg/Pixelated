@@ -74,52 +74,58 @@
    ========================================================================= */
 var W = 320, H = 180, FPS = 30, DURATION = 75, FRAMES = 2250, SR = 48000;
 var GROUND = 0;
+var QUALITY_CUT = location.hash === '#quality-gate';
+if (QUALITY_CUT){
+  DURATION = 5;
+  FRAMES = FPS * DURATION;
+  document.getElementById('hint').textContent='5 SECONDS · SOUND ON';
+}
 
 function rgb(r, g, b){ return (0xff000000 | (b << 16) | (g << 8) | r) >>> 0; }
 
 var C = {
-  voidc:  rgb(6, 7, 9),
-  sky0:   rgb(10, 12, 15),
-  sky1:   rgb(15, 18, 22),
-  sky2:   rgb(21, 25, 30),
-  starA:  rgb(34, 39, 46),
-  starB:  rgb(64, 70, 78),
-  moonL:  rgb(240, 240, 229),
-  moonM:  rgb(206, 207, 194),
-  moonD:  rgb(168, 170, 158),
-  moonE:  rgb(120, 123, 114),
-  cloudA: rgb(26, 30, 36),
-  cloudB: rgb(38, 43, 50),
-  cloudC: rgb(52, 58, 66),
-  ruinF:  rgb(31, 35, 40),
-  ruinF2: rgb(41, 46, 52),
-  ruinN:  rgb(23, 26, 30),
-  st0:    rgb(62, 68, 74),
-  st1:    rgb(48, 53, 58),
-  st2:    rgb(37, 40, 45),
-  st3:    rgb(26, 29, 33),
-  st4:    rgb(19, 21, 25),
-  crack:  rgb(13, 15, 18),
-  dust0:  rgb(88, 94, 101),
-  dust1:  rgb(66, 71, 78),
-  dust2:  rgb(48, 52, 58),
-  white:  rgb(247, 248, 243),
-  bone:   rgb(232, 233, 226),
-  boneD:  rgb(183, 186, 181),
-  limbD:  rgb(122, 128, 135),
-  limbD2: rgb(84, 89, 96),
-  scarfB: rgb(38, 118, 255),
-  scarfB2:rgb(112, 188, 255),
-  scarfB3:rgb(18, 64, 170),
-  scarfR: rgb(226, 48, 42),
-  scarfR2:rgb(255, 138, 118),
-  scarfR3:rgb(146, 24, 22),
-  spark:  rgb(255, 252, 226),
-  hot:    rgb(255, 214, 140),
-  crater: rgb(16, 18, 21),
-  crater2:rgb(29, 32, 36)
+  voidc: rgb(7, 7, 7),
+  sky0: rgb(15, 15, 15),
+  sky1: rgb(19, 19, 19),
+  sky2: rgb(25, 25, 25),
+  starA: rgb(42, 42, 42),
+  starB: rgb(89, 89, 89),
+  moonL: rgb(250, 250, 250),
+  moonM: rgb(242, 242, 242),
+  moonD: rgb(218, 218, 218),
+  moonE: rgb(182, 182, 182),
+  cloudA: rgb(35, 35, 35),
+  cloudB: rgb(48, 48, 48),
+  cloudC: rgb(68, 68, 68),
+  ruinF: rgb(49, 49, 49),
+  ruinF2: rgb(72, 72, 72),
+  ruinN: rgb(32, 32, 32),
+  st0: rgb(136, 136, 136),
+  st1: rgb(104, 104, 104),
+  st2: rgb(78, 78, 78),
+  st3: rgb(50, 50, 50),
+  st4: rgb(27, 27, 27),
+  crack: rgb(9, 9, 9),
+  dust0: rgb(164, 164, 164),
+  dust1: rgb(109, 109, 109),
+  dust2: rgb(67, 67, 67),
+  white: rgb(253, 253, 253),
+  bone: rgb(246, 246, 246),
+  boneD: rgb(207, 207, 207),
+  limbD: rgb(169, 169, 169),
+  limbD2: rgb(105, 105, 105),
+  scarfB: rgb(20, 70, 250),
+  scarfB2: rgb(65, 105, 255),
+  scarfB3: rgb(12, 37, 148),
+  scarfR: rgb(233, 28, 34),
+  scarfR2: rgb(255, 69, 66),
+  scarfR3: rgb(147, 15, 19),
+  spark: rgb(253, 253, 253),
+  hot: rgb(216, 216, 216),
+  crater: rgb(12, 12, 12),
+  crater2: rgb(35, 35, 35)
 };
-var PAL_BLUE = { scarf: C.scarfB, glow: C.scarfB2, dark: C.scarfB3 };
+var PAL_BLUE = {scarf:C.scarfB,glow:C.scarfB2,dark:C.scarfB3};
 var PAL_RED  = { scarf: C.scarfR, glow: C.scarfR2, dark: C.scarfR3 };
 
 /* =========================================================================
@@ -169,14 +175,6 @@ function hline(y, x0, x1, c){
   if (x1 > W - 1) x1 = W - 1;
   var o = y * W;
   for (var x = x0; x <= x1; x++) fb[o + x] = c;
-}
-function vline(x, y0, y1, c){
-  if (x < 0 || x >= W) return;
-  if (y0 > y1){ var t = y0; y0 = y1; y1 = t; }
-  if (y1 < 0 || y0 >= H) return;
-  if (y0 < 0) y0 = 0;
-  if (y1 > H - 1) y1 = H - 1;
-  for (var y = y0; y <= y1; y++) fb[y * W + x] = c;
 }
 function rect(x, y, w, h, c){
   for (var j = 0; j < h; j++) hline(y + j, x, x + w - 1, c);
@@ -230,16 +228,6 @@ function disc(cx, cy, r, c){
     hline(cy + dy, cx - dx, cx + dx, c);
   }
 }
-function ring(cx, cy, r, th, c){
-  cx = Math.round(cx); cy = Math.round(cy); r = Math.max(1, Math.round(r));
-  var inner = Math.max(0, r - Math.max(1, th));
-  for (var dy = -r; dy <= r; dy++){
-    var out = Math.floor(Math.sqrt(r * r - dy * dy));
-    var ins = Math.abs(dy) <= inner ? Math.floor(Math.sqrt(Math.max(0, inner * inner - dy * dy))) : -1;
-    if (ins < 0) hline(cy + dy, cx - out, cx + out, c);
-    else { hline(cy + dy, cx - out, cx - ins - 1, c); hline(cy + dy, cx + ins + 1, cx + out, c); }
-  }
-}
 function dither(x, y, w, h, c, level){
   for (var j = 0; j < h; j++){
     for (var i = 0; i < w; i++){
@@ -255,207 +243,148 @@ var cam = { x: 0, y: -28, z: 1, sx: 0, sy: 0 };
 function SX(wx){ return Math.round(W * 0.5 + (wx - cam.x) * cam.z + cam.sx); }
 function SY(wy){ return Math.round(H * 0.5 + (wy - cam.y) * cam.z + cam.sy); }
 function SP(p){ return [SX(p.x), SY(p.y)]; }
-function sz(v){ return v * cam.z; }
 function th(w){ return Math.max(1, Math.round(w * cam.z)); }
 
 /* =========================================================================
    5. ENVIRONMENT — sky, moon, clouds, ruins, cracked floor
    ========================================================================= */
-var RUINS = [
-  { x: -300, w: 34, h: 66, k: 2 }, { x: -246, w: 26, h: 112, k: 0 },
-  { x: -206, w: 18, h: 74, k: 1 }, { x: -168, w: 42, h: 100, k: 2 },
-  { x: -112, w: 26, h: 86, k: 1 }, { x: -66, w: 16, h: 52, k: 0 },
-  { x: -18, w: 50, h: 128, k: 3 }, { x: 46, w: 22, h: 70, k: 1 },
-  { x: 92, w: 38, h: 110, k: 2 }, { x: 146, w: 20, h: 60, k: 0 },
-  { x: 194, w: 46, h: 94, k: 3 }, { x: 250, w: 24, h: 76, k: 1 },
-  { x: 296, w: 30, h: 64, k: 0 }, { x: 28, w: 12, h: 40, k: 1 },
-  { x: -340, w: 30, h: 88, k: 3 }, { x: 344, w: 28, h: 92, k: 2 }
+// Shapes sit on separate depth planes. The dark center is deliberately open.
+var ARCHES = [
+  [-105, 39, 54, 0.28], [-55, 28, 45, 0.28], [26, 29, 32, 0.28], [90, 48, 52, 0.28],
+  [-67, 49, 63, 0.60], [-102, 34, 49, 0.60], [70, 42, 67, 0.60], [111, 53, 82, 0.60]
 ];
 
 function drawSky(){
   clear(C.sky0);
-  rect(0, 0, W, 46, C.sky0);
-  dither(0, 44, W, 22, C.sky1, 6);
-  dither(0, 60, W, 30, C.sky1, 9);
-  dither(0, 74, W, 22, C.sky2, 8);
-  for (var i = 0; i < 64; i++){
+  for (var i = 0; i < 36; i++){
     var r = rngFrom(hash32(i, 91));
-    var wx = r() * 640 - 320;
-    var sx = Math.round(W * 0.5 + (wx - cam.x * 0.06) * cam.z);
-    sx = ((sx % W) + W) % W;
-    var sy = Math.round(r() * 62 - ((cam.y + 28) * 0.10)) + 4;
-    if (sy < 0 || sy > 78) continue;
-    px(sx, sy, r() < 0.28 ? C.starB : C.starA);
-    if (i % 9 === 0 && sy + 1 < 80){ px(sx, sy + 1, C.starA); px(sx + 1, sy, C.starA); }
+    var sx = Math.floor((r() * W * 2 - cam.x * 0.12 + W * 4) % W);
+    var sy = Math.floor(r() * H * 0.54);
+    if (r() > 0.32) px(sx, sy, i % 7 === 0 ? C.starB : C.starA);
   }
 }
 
-function drawMoon(t){
-  var par = 0.35;
-  var cx = W * 0.5 + (-26 - cam.x * par) * cam.z;
-  var cy = 90 + (-114 - cam.y * par) * cam.z;
-  var r = 41 * cam.z;
-  if (r < 2) return;
-  var i, dy, dx;
-  for (i = 0; i < 3; i++) dither(Math.round(cx - r - 14), Math.round(cy - r - 14),
-    Math.round(r * 2 + 28), Math.round(r * 2 + 28), C.sky2, 2 + i);
-  disc(cx, cy, r, C.moonM);
-  for (dy = -r; dy <= r; dy += 2){
-    dx = Math.floor(Math.sqrt(Math.max(0, r * r - dy * dy)));
-    if (dy < -r * 0.15) hline(Math.round(cy + dy), Math.round(cx - dx), Math.round(cx + dx * 0.55), C.moonL);
-    if (dy > r * 0.55) hline(Math.round(cy + dy), Math.round(cx - dx), Math.round(cx + dx), C.moonD);
-  }
-  ring(cx, cy, r, 2, C.moonE);
-  var cr = [[-16, -10, 5], [9, -17, 4], [15, 3, 6], [-6, 12, 4], [23, 15, 3], [-23, 15, 3], [2, 5, 2]];
-  for (i = 0; i < cr.length; i++){
-    var q = cr[i];
-    disc(cx + q[0] * cam.z, cy + q[1] * cam.z, q[2] * cam.z, C.moonD);
-    var qx = Math.round(cx + q[0] * cam.z), qy = Math.round(cy + q[1] * cam.z);
-    hline(qy - Math.round(q[2] * cam.z), qx - Math.round(q[2] * cam.z * 0.6), qx + Math.round(q[2] * cam.z * 0.6), C.moonL);
-    if (i % 3 === 0) px(qx + 1, qy + 1, C.moonE);
-  }
-  dither(Math.round(cx - r), Math.round(cy + r * 0.72), Math.round(r * 2), Math.round(r * 0.3), C.sky1, 5);
-}
-
-function cloudBlob(cx, cy, s, col1, col2, seed){
-  var r = rngFrom(seed);
-  for (var i = 0; i < 6; i++){
-    var w = Math.round((8 + r() * 20) * s);
-    var h = Math.round((2 + r() * 3) * s);
-    hline(cy - i * Math.max(1, Math.round(2 * s)) + Math.round(r() * 2),
-      cx - Math.round(w * 0.5), cx + Math.round(w * 0.5), i < 2 ? col1 : col2);
-    if (h > 2) hline(cy - i * Math.max(1, Math.round(2 * s)) + 1, cx - Math.round(w * 0.35), cx + Math.round(w * 0.4), col1);
-  }
+function drawMoon(){
+  var x = Math.round(W * 0.17 - cam.x * cam.z * 0.12);
+  var y = Math.round(H * 0.125 - (cam.y + 29) * cam.z * 0.22);
+  var r = Math.round(H * 0.155);
+  disc(x, y, r, C.moonL);
+  poly([[x-r*.85,y+r*.47],[x-r*.25,y+r*.36],[x+r*.13,y+r*.68],
+        [x+r*.55,y+r*.47],[x+r*.63,y+r*.72],[x+r*.23,y+r*.91],
+        [x-r*.3,y+r*.82]], C.moonM);
 }
 
 function drawClouds(t){
-  var i, r;
-  for (i = 0; i < 7; i++){
-    r = rngFrom(hash32(i, 33));
-    var wx = -340 + i * 96 + (t * 1.6) % 96;
-    var sx = Math.round(W * 0.5 + (wx - cam.x * 0.35) * cam.z);
-    var sy = Math.round(90 + (-96 + r() * 22 - cam.y * 0.35) * cam.z);
-    if (sx < -70 || sx > W + 70) continue;
-    cloudBlob(sx, sy, cam.z * (0.8 + r() * 0.5), C.cloudB, C.cloudA, hash32(i, 41));
-  }
-  for (i = 0; i < 5; i++){
-    r = rngFrom(hash32(i, 77));
-    var wx2 = -250 + i * 130 + (t * 3.1) % 130;
-    var sx2 = Math.round(W * 0.5 + (wx2 - cam.x * 0.55) * cam.z);
-    var sy2 = Math.round(90 + (-78 + r() * 18 - cam.y * 0.55) * cam.z);
-    if (sx2 < -70 || sx2 > W + 70) continue;
-    cloudBlob(sx2, sy2, cam.z * (0.9 + r() * 0.6), C.cloudC, C.cloudB, hash32(i, 53));
-  }
-}
-
-function drawRuinStructure(o, par, dark, baseY){
-  var sx = SX(o.x + cam.x - cam.x * par);
-  var w = Math.max(2, Math.round(o.w * cam.z));
-  var h = Math.round(o.h * cam.z);
-  if (sx + w < -10 || sx - w > W + 10) return;
-  var top = baseY - h;
-  var r = rngFrom(hash32(o.x | 0, o.k));
-  if (o.k === 0 || o.k === 2){
-    rect(sx - w / 2, top, w, h, dark ? C.ruinN : C.ruinF);
-    var dent = Math.round((4 + r() * 10) * cam.z);
-    poly([[sx - w / 2, top + dent], [sx - w / 4, top + dent * 0.3], [sx, top + dent * 1.4],
-          [sx + w / 4, top + dent * 0.2], [sx + w / 2, top + dent * 1.2],
-          [sx + w / 2, top], [sx - w / 2, top]], dark ? C.ruinN : C.ruinF2);
-    for (var y = top + dent + 6; y < baseY; y += Math.max(3, Math.round(7 * cam.z))){
-      hline(y, sx - w / 2, sx + w / 2, dark ? C.voidc : C.ruinN);
-    }
-    if (o.k === 0){
-      rect(sx - w / 2, top + h * 0.55, w, Math.max(2, Math.round(3 * cam.z)), dark ? C.voidc : C.ruinN);
-    }
-  } else {
-    var lw = Math.max(3, Math.round(w * 0.3));
-    rect(sx - w / 2, top + Math.round(h * 0.2), lw, h, dark ? C.ruinN : C.ruinF);
-    rect(sx + w / 2 - lw, top, lw, h, dark ? C.ruinN : C.ruinF);
-    if (o.k === 3){
-      var y2 = top + Math.round(h * 0.2);
-      poly([[sx - w / 2, y2], [sx - w / 2 + lw, y2], [sx, y2 - Math.round(h * 0.16)],
-            [sx + w / 2 - lw, y2], [sx + w / 2, y2], [sx, y2 + Math.round(h * 0.05)]],
-           dark ? C.ruinN : C.ruinF2);
-    }
-    for (var y3 = top + Math.round(h * 0.24); y3 < baseY; y3 += Math.max(4, Math.round(9 * cam.z))){
-      hline(y3, sx - w / 2, sx - w / 2 + lw, dark ? C.voidc : C.ruinN);
-      hline(y3 + 1, sx + w / 2 - lw, sx + w / 2, dark ? C.voidc : C.ruinN);
-    }
+  var clouds = [[-0.04,.10,.27], [.13,.22,.23], [.43,.08,.19], [.80,.20,.23],
+                [.92,.045,.18], [.62,.29,.13]];
+  for (var i = 0; i < clouds.length; i++){
+    var q = clouds[i];
+    var x = Math.round(W*q[0] + t*(0.35+i*.06) - cam.x*.20);
+    var y = Math.round(H*q[1] - (cam.y+29)*.25);
+    var w = W*q[2], h = H*(.025 + i%3*.012);
+    poly([[x,y+h*.72],[x+w*.12,y+h*.72],[x+w*.22,y+h*.30],[x+w*.36,y+h*.34],
+          [x+w*.44,y],[x+w*.58,y+h*.07],[x+w*.66,y+h*.39],[x+w*.81,y+h*.49],
+          [x+w*.89,y+h*.77],[x+w,y+h*.89],[x+w*.77,y+h*1.05],[x+w*.46,y+h*.91],
+          [x+w*.25,y+h*1.03],[x,y+h*.94]], i<2 ? C.cloudC : C.cloudA);
+    hline(Math.round(y+h), Math.round(x+w*.37), Math.round(x+w*.74), C.cloudB);
   }
 }
 
 function drawRuins(){
-  var baseY = SY(GROUND) - Math.round(2 * cam.z);
-  for (var i = 0; i < RUINS.length; i += 2) drawRuinStructure(RUINS[i], 0.55, true, baseY);
-  for (i = 1; i < RUINS.length; i += 2) drawRuinStructure(RUINS[i], 0.74, false, baseY);
-  var near = [[-176, 34, 26], [-84, 20, 34], [124, 30, 22], [214, 26, 30], [-268, 22, 24]];
-  for (i = 0; i < near.length; i++){
-    var o = near[i];
-    var sx = SX(o[0]);
-    var w = Math.round(o[1] * cam.z), h = Math.round(o[2] * cam.z);
-    if (sx + w < -10 || sx - w > W + 10) continue;
-    poly([[sx - w, baseY], [sx - w, baseY - h * 0.7], [sx - w * 0.4, baseY - h],
-          [sx + w * 0.2, baseY - h * 0.62], [sx + w, baseY - h * 0.9], [sx + w, baseY]], C.ruinN);
+  var gy = SY(GROUND);
+  for (var i = 0; i < ARCHES.length; i++){
+    var a = ARCHES[i], near = a[3] > .5;
+    var x = SX(a[0] + cam.x*(1-a[3])), w = a[1]*cam.z, h = a[2]*cam.z;
+    var y = gy - (near ? 1 : 5)*cam.z, top = y-h, leg = w*.18;
+    if (x+w < 0 || x-w > W) continue;
+    var c = near ? C.ruinF2 : C.ruinN;
+    poly([[x-w/2,y],[x-w/2,top+h*.17],[x-w*.43,top+h*.17],[x-w*.43,top+h*.08],
+          [x-w*.32,top+h*.12],[x-w*.26,top+h*.30],[x-w*.14,top+h*.25],
+          [x-w*.03,top+h*.15],[x+w*.15,top+h*.23],[x+w*.31,top+h*.38],
+          [x+w*.32,top+h*.27],[x+w*.40,top+h*.24],[x+w*.47,top+h*.32],
+          [x+w*.50,y],[x+w*.50-leg,y],[x+w*.50-leg,top+h*.55],
+          [x+w*.22,top+h*.43],[x+w*.11,top+h*.35],[x-w*.02,top+h*.32],
+          [x-w*.19,top+h*.43],[x-w*.50+leg,top+h*.57],[x-w*.50+leg,y]], c);
+    for (var j = 0; j < 6; j++){
+      var row = Math.round(top+h*(.55+j*.077)), edge = Math.round(x-w/2);
+      hline(row, edge+1, Math.round(edge+leg*(.35+j%3*.20)), near ? C.ruinF : C.sky2);
+      if (j%2) hline(row+3, Math.round(x+w/2-leg*.8), Math.round(x+w/2-1), C.ruinN);
+    }
+  }
+  for (i = -12; i <= 12; i++){
+    var r = rngFrom(hash32(i, 840)), wx = i*12 + r()*8;
+    var h2 = (4+r()*8+(Math.abs(i)>4?r()*12:0))*cam.z;
+    var x2 = SX(wx), w2 = (5+r()*7)*cam.z;
+    if (x2+w2 < 0 || x2-w2 > W) continue;
+    poly([[x2-w2,gy],[x2-w2*.67,gy-h2*.62],[x2-w2*.22,gy-h2],
+          [x2+w2*.21,gy-h2*.84],[x2+w2*.71,gy-h2*.56],[x2+w2,gy]], C.ruinN);
+    poly([[x2-w2*.67,gy-h2*.62],[x2-w2*.22,gy-h2],[x2+w2*.21,gy-h2*.84],
+          [x2+w2*.57,gy-h2*.64],[x2-w2*.18,gy-h2*.71]], C.ruinF);
   }
 }
 
-function drawFloor(t){
+function drawFloor(){
   var gy = SY(GROUND);
-  rect(0, gy, W, H - gy, C.st3);
-  hline(gy, 0, W - 1, C.st1);
-  hline(gy + 1, 0, W - 1, C.st2);
-  var rowH = Math.max(5, Math.round(9 * cam.z));
-  var row = 0;
-  for (var y = gy + 2; y < H; y += rowH, row++){
-    var r = rngFrom(hash32(row, 17));
-    var off = Math.round(r() * 20);
-    var bw = Math.max(12, Math.round((18 + r() * 14) * cam.z));
-    var wx0 = Math.floor((cam.x - 170) / bw) * bw;
-    for (var k = -1; k < W / bw + 3; k++){
-      var wx = wx0 + k * bw + off;
-      var sx = SX(wx);
-      var shade = r();
-      var col = shade < 0.34 ? C.st2 : (shade < 0.7 ? C.st3 : C.st1);
-      if (row % 3 === 2 && shade > 0.62) col = C.st2;
-      poly([[sx, y], [sx + bw - 1, y + 1], [sx + bw - 2, y + rowH - 2], [sx + 1, y + rowH - 1]], col);
-      hline(y + rowH - 1, sx, sx + bw - 2, C.crack);
-      vline(sx + bw - 1, y + 1, y + rowH - 2, C.crack);
+  rect(0, gy, W, H-gy, C.crack);
+  // Foreshortened slabs with irregular seams, lit tops and exposed dark sides.
+  for (var row = 0; row < 6; row++){
+    var y = gy + Math.round((row*2.6+row*row*.68)*cam.z*.64);
+    if (y >= H) break;
+    var depth = Math.max(3, Math.round((3.2 + row*1.42)*cam.z*.67));
+    var stride = 15 + row*8, center = Math.floor(cam.x/stride);
+    var reach = Math.ceil(W/(stride*cam.z*.7))+4;
+    for (var i = center-reach; i <= center+reach; i++){
+      var r = rngFrom(hash32(row+790, i));
+      var x = SX(i*stride + (row%2)*stride*.42);
+      var w = stride*cam.z, x1 = x+w*.13*r(), x2 = x+w*(.82+r()*.16);
+      if (x2 < 0 || x1 > W) continue;
+      var ridge = y + (r() < .5 ? 0 : 1);
+      var c = r() < .42 ? C.st1 : (r() < .55 ? C.st2 : C.st0);
+      poly([[x1,ridge+1],[x2-2,ridge],[x2+1,y+depth*.48],[x2-4,y+depth-1],
+            [x1-4,y+depth-1],[x1-2,y+depth*.51]], C.st3);
+      poly([[x1,ridge],[x2-2,ridge],[x2+1,y+depth*.39],[x2-6,y+depth*.65],
+            [x1-3,y+depth*.64],[x1-2,y+depth*.30]], c);
+      for (var j = 0; j < 5; j++){
+        var sx = Math.round(x1+(x2-x1)*(.09+r()*.72));
+        hline(Math.round(ridge+r()*depth*.45), sx, Math.min(x2-5,sx+Math.round(r()*w*.17)),
+              j%3 === 0 ? C.st3 : C.st1);
+      }
     }
   }
-  var cracks = [[-70, 9], [-24, 15], [18, 7], [58, 18], [104, 12], [-118, 20], [142, 9], [-160, 14]];
-  for (var i = 0; i < cracks.length; i++){
-    var rr = rngFrom(hash32(i, 71));
-    var cx = cracks[i][0], cy = gy + 4 + rr() * 8;
-    var pts = [];
-    var n = 4 + Math.floor(rr() * 3);
-    for (var j = 0; j < n; j++){
-      pts.push([SX(cx + (rr() - 0.5) * cracks[i][1]), Math.round(cy + j * (4 + rr() * 7))]);
+  for (var k = -8; k <= 8; k++){
+    var r2 = rngFrom(hash32(k, 990));
+    var x0 = SX(k*28+12*r2()), y0 = gy+Math.round(r2()*5);
+    var direction = (r2()-.5)*28;
+    for (var m = 0; m < 5; m++){
+      var x3 = x0 + direction + (r2()-.5)*27, y3 = y0 + 3 + r2()*9;
+      line(x0,y0,x3,y3,C.crack,Math.max(1,Math.round(cam.z*(.42+m*.15))));
+      x0=x3; y0=y3;
     }
-    for (j = 0; j + 1 < pts.length; j++) line(pts[j][0], pts[j][1], pts[j + 1][0], pts[j + 1][1], C.crack, 1);
   }
-  if (t < 1.1) dither(0, gy, W, H - gy, C.voidc, Math.round(12 * (1 - t / 1.1)));
 }
 
 /* =========================================================================
    6. SKELETON — two-bone IK, forward kinematics, weapon attachment
    ========================================================================= */
-var D = { thigh: 11, shin: 11.5, torso: 17, upper: 8, fore: 7.5, neck: 3.0, head: 5.0 };
+var D = { thigh: 13, shin: 13, torso: 17, upper: 10.5, fore: 9.5, neck: 3, head: 5.9 };
 
-function twoBone(hip, foot, l1, l2, face, bend){
-  var dx = foot.x - hip.x, dy = foot.y - hip.y;
-  var d = Math.hypot(dx, dy) || 0.0001;
-  var maxd = l1 + l2 - 0.05, mind = Math.abs(l1 - l2) + 0.2;
-  if (d > maxd){ var s = maxd / d; dx *= s; dy *= s; d = maxd; }
-  if (d < mind){ var s2 = mind / d; dx *= s2; dy *= s2; d = mind; }
-  var ux = dx / d, uy = dy / d;
-  var a = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
-  var hgt = Math.sqrt(Math.max(0, l1 * l1 - a * a));
-  var mx = hip.x + ux * a, my = hip.y + uy * a;
+function twoBone(root, target, l1, l2, bend, minAngle, maxAngle){
+  var dx = target.x - root.x, dy = target.y - root.y;
+  var distance = Math.hypot(dx, dy);
+  var ux = distance > 0.0001 ? dx/distance : 0;
+  var uy = distance > 0.0001 ? dy/distance : 1;
+  var limit = function(degrees){
+    return Math.sqrt(l1*l1 + l2*l2 - 2*l1*l2*Math.cos(degrees*Math.PI/180));
+  };
+  var d=clamp(distance,limit(minAngle),limit(maxAngle));
+  var a = (l1*l1 - l2*l2 + d*d)/(2*d);
+  var h=Math.sqrt(Math.max(0,l1*l1-a*a))*bend;
   return {
-    joint: { x: mx + uy * hgt * face * bend, y: my - ux * hgt * face * bend },
-    end: { x: hip.x + dx, y: hip.y + dy }
+    joint: { x: root.x+ux*a+uy*h, y: root.y+uy*a-ux*h },
+    end: { x: root.x+ux*d, y: root.y+uy*d }
   };
 }
+
 function armFK(sh, a1, extra, face){
   var r1 = a1 * Math.PI / 180, r2 = (a1 + extra) * Math.PI / 180;
   var el = { x: sh.x + Math.sin(r1) * D.upper * face, y: sh.y + Math.cos(r1) * D.upper };
@@ -544,20 +473,31 @@ POSES.flinch = P({ hip: -21, lean: -12, head: -10, shF: 40, elF: 30, shB: -30, e
 /* =========================================================================
    9. TIMELINE — authored keyframes (character time, seconds)
    ========================================================================= */
+var GATE_START = 24.7;
 var HITSTOPS = [
-  { t: 9.02, d: 0.10 }, { t: 28.02, d: 0.12 }, { t: 33.20, d: 0.08 },
-  { t: 58.00, d: 0.10 }, { t: 69.00, d: 0.12 }
+  { t: 9, d: 3 }, { t: 15+2/FPS, d: 2 }, { t: 28, d: 3 },
+  { t: 33.2, d: 2 }, { t: 50+1/FPS, d: 2 }, { t: 57.2, d: 3 },
+  { t: 67+2/FPS, d: 3 }, { t: 69, d: 4 }
 ];
 
 function charTime(t){
+  if (QUALITY_CUT) return t;
   var shift = 0;
-  for (var i = 0; i < HITSTOPS.length; i++){
-    var h = HITSTOPS[i], st = h.t + shift, en = st + h.d;
-    if (t >= en){ shift += h.d; continue; }
-    if (t >= st) return h.t;
+  for (var h of HITSTOPS){
+    var start = h.t+shift, end = start+h.d/FPS;
+    if (t+1e-8 >= end){ shift += h.d/FPS; continue; }
+    if (t+1e-8 >= start) return h.t;
     break;
   }
-  return t - shift;
+  return t-shift;
+}
+
+function presentationFrame(t){
+  var frame = t*FPS;
+  if (!QUALITY_CUT){
+    for (var h of HITSTOPS) if (h.t < t-1e-8) frame += h.d;
+  }
+  return Math.ceil(frame-1e-8);
 }
 
 function K(t, p, x, face, extra){
@@ -566,235 +506,335 @@ function K(t, p, x, face, extra){
   return k;
 }
 
+// Transitional pose keys. Contact blocking is authored separately below.
 var BLUE = [
-  K(0.00, 'walkA', -196, 1), K(2.00, 'walkA', -182, 1), K(2.60, 'walkB', -164, 1),
-  K(3.20, 'walkA', -148, 1, { sw: 198 }), K(3.60, 'walkB', -138, 1, { sw: 14 }),
-  K(4.00, 'walkA', -126, 1, { sw: 18 }), K(4.60, 'walkB', -110, 1, { sw: 194 }),
-  K(5.20, 'walkA', -94, 1, { sw: 200 }), K(5.80, 'walkB', -78, 1, { sw: 196 }),
-  K(6.40, 'stanceLow', -60, 1, { sw: 40 }), K(6.80, 'crouch', -50, 1),
-  K(7.20, 'stance', -44, 1), K(7.60, 'stanceLow', -38, 1),
-  K(8.00, 'sprintA', -30, 1, { sw: 150 }), K(8.40, 'sprintB', -18, 1, { sw: 176 }),
-  K(8.70, 'windupH', -8, 1), K(8.90, 'swingH', 0, 1), K(9.05, 'followH', 4, 1),
-  K(9.40, 'recoil', 4, 1), K(10.00, 'recoil', 2, 1), K(10.40, 'guard', -2, 1),
-  K(11.00, 'guard', -6, 1), K(11.60, 'guard', -8, 1),
-  K(12.00, 'windupH', -10, 1), K(12.60, 'windupH', -6, 1),
-  K(13.00, 'swingH', 0, 1), K(13.40, 'followH', 4, 1),
-  K(14.00, 'followH', 4, -1), K(14.60, 'guard', 2, -1),
-  K(15.00, 'parry', 0, -1), K(15.40, 'parry', -2, -1), K(15.90, 'stance', 2, -1),
-  K(16.20, 'overhead', 4, -1), K(16.90, 'overhead', 6, -1),
-  K(17.10, 'slamDown', 4, -1), K(17.40, 'followH', 2, -1, { sw: 70 }),
-  K(18.00, 'pullBlade', 0, -1), K(18.60, 'stance', -2, -1),
-  K(19.00, 'guard', -4, -1), K(19.60, 'guard', -4, -1),
-  K(20.00, 'stance', -6, -1), K(20.60, 'stance', -6, -1),
-  K(21.00, 'plantSword', -6, -1), K(21.60, 'charge', -6, -1),
-  K(22.00, 'charge', -6, -1, { len: 50 }), K(22.60, 'charge', -6, -1, { len: 72 }),
-  K(23.00, 'giantRaise', -8, -1, { len: 76 }), K(24.00, 'giantStrain', -8, -1, { len: 76 }),
-  K(24.60, 'giantStrain', -8, -1, { len: 76 }), K(25.20, 'giantRaise', -8, -1, { len: 76 }),
-  K(25.80, 'giantRaise', -6, -1, { len: 76 }),
-  K(26.20, 'giantStrain', -4, -1, { len: 76, sw: 160 }),
-  K(26.90, 'giantDown', -2, -1, { len: 76, sw: 116 }),
-  K(27.60, 'giantDown', -2, -1, { len: 76, sw: 84 }),
-  K(28.00, 'giantDown', 0, -1, { len: 76, sw: 72 }),
-  K(28.60, 'giantDown', 0, -1, { len: 76, sw: 72 }),
-  K(29.40, 'giantDown', 0, -1, { len: 76, sw: 74 }),
-  K(29.90, 'pullBlade', 0, -1, { len: 76 }), K(30.60, 'pullBlade', 0, -1, { len: 76 }),
-  K(31.00, 'brace', -2, -1, { len: 76, sw: 150 }),
-  K(31.70, 'brace', -2, -1, { len: 68, sw: 148 }),
-  K(32.10, 'stanceLow', -2, -1, { len: 58, sw: 132 }),
-  K(32.50, 'guard', -2, -1, { len: 48, sw: 126 }),
-  K(33.00, 'guard', -2, -1, { len: 40, sw: 122 }),
-  K(33.70, 'guard', -2, -1, { len: 38 }), K(34.40, 'stance', -2, -1, { len: 34 }),
-  K(35.00, 'stance', 0, -1), K(35.60, 'stanceLow', 0, -1),
-  K(36.20, 'guard', 0, -1), K(36.60, 'parry', 2, -1), K(37.10, 'parry', 2, -1),
-  K(37.60, 'guard', 2, -1), K(38.00, 'upswing', 4, -1), K(38.60, 'upswing', 6, -1, { sw: 176 }),
-  K(39.00, 'recoil', 6, -1), K(39.40, 'stance', 6, 1),
-  K(40.00, 'raiseSky', 6, 1), K(41.00, 'raiseSky', 6, 1), K(42.00, 'raiseSky', 6, 1),
-  K(43.00, 'stanceLow', 6, 1), K(44.00, 'stanceLow', 6, 1), K(45.00, 'stanceLow', 4, 1),
-  K(46.00, 'stance', 2, 1), K(47.00, 'sprintA', 6, 1), K(47.40, 'sprintB', 14, 1),
-  K(47.70, 'swingH', 22, 1), K(47.90, 'followH', 26, 1), K(48.20, 'guard', 26, 1),
-  K(49.00, 'guard', 26, 1), K(50.00, 'stanceLow', 28, 1),
-  K(51.00, 'stance', 30, 1),
-  K(52.00, 'cleaverLift', 32, 1, { len: 40, mode: 'cleaver' }),
-  K(52.60, 'cleaverLift', 32, 1, { len: 40, mode: 'cleaver' }),
-  K(53.00, 'cleaverLift', 34, 1, { len: 40, mode: 'cleaver' }),
-  K(53.20, 'slamDown', 34, 1, { sw: 84, len: 40, mode: 'cleaver' }),
-  K(53.50, 'giantDown', 34, 1, { sw: 70, len: 40, mode: 'cleaver' }),
-  K(54.00, 'swingH', 32, 1, { sw: 96, len: 40, mode: 'cleaver' }),
-  K(54.30, 'followH', 32, 1, { sw: 52, len: 40, mode: 'cleaver' }),
-  K(54.70, 'followH', 30, 1, { len: 40, mode: 'cleaver' }),
-  K(55.00, 'guard', 30, 1, { len: 40, mode: 'cleaver' }),
-  K(55.60, 'guard', 30, 1, { len: 40, mode: 'cleaver' }),
-  K(56.20, 'guard', 32, 1, { len: 40, mode: 'cleaver' }),
-  K(56.70, 'parry', 34, 1, { sw: 148, len: 40, mode: 'cleaver' }),
-  K(57.10, 'brace', 36, 1, { sw: 150, len: 40, mode: 'cleaver' }),
-  K(58.00, 'recoil', 20, 1, { len: 40, mode: 'cleaver' }),
-  K(58.70, 'stance', 16, 1, { len: 40, mode: 'cleaver' }),
-  K(59.30, 'stanceLow', 14, 1, { len: 44, mode: 'giant' }),
-  K(60.00, 'charge', 14, 1, { len: 58, mode: 'giant' }),
-  K(60.70, 'charge', 14, 1, { len: 76, sw: 4 }),
-  K(61.40, 'giantRaise', 14, 1, { len: 88 }), K(62.00, 'giantRaise', 14, 1, { len: 88 }),
-  K(62.60, 'stanceLow', 12, 1, { len: 88, sw: 150 }),
-  K(63.00, 'sprintA', 8, 1, { len: 88, sw: 176 }), K(63.40, 'sprintB', 2, 1, { len: 88, sw: 184 }),
-  K(63.70, 'giantRaise', 0, 1, { len: 70 }),
-  K(64.00, 'giantDown', 0, 1, { sw: 100, len: 70 }),
-  K(64.70, 'giantDown', 0, 1, { sw: 70, len: 70 }),
-  K(65.00, 'giantDown', 0, 1, { sw: 65, len: 70 }),
-  K(65.40, 'pullBlade', 0, 1, { len: 70 }),
-  K(65.80, 'guard', 2, 1, { len: 60, sw: 140 }),
-  K(66.40, 'upswing', 4, 1, { len: 50, sw: 140 }),
-  K(67.00, 'upswing', 4, 1, { len: 44, sw: 120 }),
-  K(68.00, 'upswing', 4, 1, { len: 40, sw: 116 }),
-  K(69.00, 'guard', 4, 1, { len: 34 }), K(70.00, 'stance', 4, 1, { len: 34 }),
-  K(71.00, 'kneel', 4, 1), K(72.00, 'kneel', 4, 1), K(73.00, 'kneelLook', 4, 1),
-  K(73.60, 'kneelLook', 4, 1), K(74.30, 'kneelLook', 4, 1, { lean: 12 })
+  // Confrontation
+  K(0, 'stance', -112, 1),
+  K(2, 'walkA', -105, 1),
+  K(2.6, 'walkB', -96, 1),
+  K(3.2, 'walkA', -87, 1, {sw:198}),
+  K(3.6, 'walkB', -82, 1, {sw:14}),
+  K(4, 'walkA', -76, 1, {sw:18}),
+  K(4.6, 'walkB', -68, 1, {sw:194}),
+  K(5.2, 'walkA', -60, 1, {sw:200}),
+  K(5.8, 'walkB', -52, 1, {sw:196}),
+  K(6.4, 'stanceLow', -43, 1, {sw:40}),
+  K(6.8, 'crouch', -38, 1),
+  K(7.2, 'stance', -34, 1),
+  K(7.6, 'stanceLow', -31, 1),
+  K(8, 'sprintA', -27, 1, {sw:150}),
+  K(8.4, 'sprintB', -21, 1, {sw:176}),
+
+  // First exchange
+  K(8.7, 'windupH', -16, 1),
+  K(8.9, 'swingH', 0, 1),
+  K(9.05, 'followH', 4, 1),
+  K(9.4, 'recoil', 4, 1),
+  K(9.58, 'recoil', -35, 1, {sw:156}),
+  K(10.31, 'guard', -36, 1, {sw:131}),
+  K(11.65, 'windupH', -32, 1, {sw:160}),
+
+  // Slide and overhead counter
+  K(12.57, 'windupH', -23, 1, {sw:209}),
+  K(12.83, 'aerial', -15, 1, {y:-15, sw:164, two:true}),
+  K(13.02, 'aerial', -4, 1, {y:-23, sw:111, two:true}),
+  K(13.3, 'aerial', 10, 1, {y:-16, sw:88, two:true}),
+  K(13.63, 'land', 20, 1, {sw:61, two:true}),
+  K(14.13, 'stanceLow', 26, -1, {sw:147, two:true}),
+  K(14.6, 'brace', 25, -1, {sw:128}),
+  K(15, 'parry', 0, -1),
+  K(15.4, 'parry', -2, -1),
+  K(15.78, 'recoil', 19, -1, {sw:125}),
+  K(16.25, 'overhead', 15, -1, {sw:205}),
+  K(16.97, 'overhead', 13, -1, {sw:188}),
+  K(17.19, 'slamDown', 13, -1, {sw:76}),
+  K(17+11/FPS, 'slamDown', 13, -1, {hip:-19, lean:38, hand:{x:-8, y:-29}, footF:{x:0, y:-2}, footB:{x:28, y:-2}, sw:39.61068824, len:35.54306045, mode:"great", two:true}),
+  K(17.46666667, 'slamDown', 13, -1, {hip:-19, lean:38, hand:{x:-8, y:-29}, footF:{x:0, y:-2}, footB:{x:28, y:-2}, sw:39.61068824, len:35.54306045, mode:"great", two:true}),
+  K(17.64, 'pullBlade', 14, -1, {sw:53}),
+  K(18.09, 'recoil', 15, -1, {sw:116}),
+
+  // Aerial riposte
+  K(18.71, 'guard', 17, -1, {sw:140}),
+  K(19, 'guard', -4, -1),
+  K(19.6, 'guard', -4, -1),
+  K(20, 'recoil', 15, -1, {sw:134}),
+  K(20.55, 'stanceLow', 12, -1, {sw:154}),
+
+  // The greatsword
+  K(21, 'plantSword', -4, -1, {len:34, two:true, sw:7}),
+  K(22.2, 'charge', -4, -1, {len:34, two:true, sw:9}),
+  K(23.5, 'brace', -3, -1, {len:34, two:true, sw:116}),
+  K(24.43, 'brace', -3, -1, {len:33, two:true, sw:125}),
+  K(25.2, 'giantRaise', -8, -1, {len:76}),
+  K(25.8, 'giantRaise', -6, -1, {len:76}),
+  K(26.2, 'giantStrain', -4, -1, {len:76, sw:160}),
+  K(26.9, 'giantDown', -2, -1, {len:76, sw:116}),
+  K(27.6, 'giantDown', -2, -1, {len:76, sw:84}),
+  K(28, 'giantDown', 0, -1, {len:76, sw:72}),
+  K(28.6, 'giantDown', 0, -1, {len:76, sw:72}),
+  K(29.4, 'giantDown', 0, -1, {len:76, sw:74}),
+
+  // Return and dual blades
+  K(30.45, 'pullBlade', -4, -1, {len:48, two:true, sw:108}),
+  K(31.7, 'brace', -2, -1, {len:68, sw:148}),
+  K(32.1, 'stanceLow', -2, -1, {len:58, sw:132}),
+  K(32.5, 'guard', -2, -1, {len:48, sw:126}),
+  K(33, 'guard', -2, -1, {len:40, sw:122}),
+  K(33.7, 'guard', -2, -1, {len:38}),
+  K(34.1, 'recoil', 12, -1, {sw:139}),
+  K(34.6, 'stance', 14, -1, {sw:127}),
+  K(35, 'stance', 13, -1, {sw:129}),
+  K(35.68, 'guard', 10, -1, {sw:119}),
+  K(36.2, 'guard', 0, -1),
+  K(36.6, 'parry', 2, -1),
+  K(37.1, 'parry', 2, -1),
+  K(37.31, 'guard', 16, -1, {sw:118}),
+  K(37.77, 'windupH', 19, -1, {sw:180}),
+
+  // Crossing into the meteor shower
+  K(38.12, 'followH', 17, -1, {sw:92}),
+  K(38.48, 'crouch', 13, -1, {sw:79}),
+  K(38.85, 'slideUnder', 5, -1, {sw:43}),
+  K(39.18, 'crouch', -9, 1, {sw:40}),
+  K(39.67, 'land', -16, 1, {sw:68}),
+  K(40.18, 'raiseSky', -21, 1, {sw:156}),
+  K(41.1, 'raiseSky', -21, 1, {sw:166}),
+  K(42, 'guard', -25, 1, {sw:144}),
+  K(42.65, 'stanceLow', -35, 1, {sw:101}),
+  K(43.12, 'sprintA', -43, 1, {sw:118}),
+  K(43.61, 'land', -47, 1, {sw:155}),
+  K(44.24, 'guard', -35, 1, {sw:142}),
+  K(44.92, 'sprintA', -18, 1, {sw:94}),
+  K(45.52, 'sprintB', -6, 1, {sw:114}),
+  K(45.88, 'stanceLow', -9, 1, {sw:146}),
+  K(46.72, 'crouch', -10, 1, {sw:140}),
+  K(47, 'sprintA', 6, 1),
+  K(47.4, 'sprintB', 14, 1),
+  K(47.7, 'swingH', 22, 1),
+  K(47.9, 'followH', 26, 1),
+
+  // Meteor split
+  K(48.25, 'recoil', 1, 1, {sw:142}),
+  K(49.12, 'guard', -8, 1, {sw:158}),
+  K(50.03, 'stanceLow', -12, 1, {sw:121}),
+  K(51.02, 'stance', -15, 1, {sw:91}),
+
+  // Cleaver and fused blade
+  K(52, 'cleaverLift', -17, 1, {len:40, mode:"cleaver", sw:212}),
+  K(52.78, 'cleaverLift', -12, 1, {sw:183}),
+  K(53.03, 'slamDown', -5, 1, {sw:106}),
+  K(53.22, 'slamDown', 1, 1, {sw:39}),
+  K(53+7/FPS, 'slamDown', 1, 1, {hip:-19, lean:35, hand:{x:21, y:-32}, footF:{x:14, y:-2}, footB:{x:-14, y:-2}, sw:37.99873244, len:38.50788101, mode:"cleaver", two:true}),
+  K(53.33333333, 'slamDown', 1, 1, {hip:-19, lean:35, hand:{x:21, y:-32}, footF:{x:14, y:-2}, footB:{x:-14, y:-2}, sw:37.99873244, len:38.50788101, mode:"cleaver", two:true}),
+  K(53.46, 'giantDown', -2, 1, {sw:51}),
+  K(53.81, 'pullBlade', -6, 1, {sw:104}),
+  K(54.14, 'parry', -9, 1, {sw:153}),
+  K(54.59, 'upswing', -7, 1, {sw:155}),
+  K(55.18, 'guard', -1, 1, {sw:132}),
+  K(55.6, 'guard', 30, 1, {len:40, mode:"cleaver"}),
+  K(56.2, 'guard', 32, 1, {len:40, mode:"cleaver"}),
+  K(56.7, 'parry', 12, 1, {sw:148, len:40, mode:"cleaver"}),
+  K(57.1, 'brace', 36, 1, {sw:150, len:40, mode:"cleaver"}),
+  K(57.66, 'brace', 10, 1, {sw:134}),
+  K(58.23, 'recoil', -13, 1, {sw:109}),
+
+  // Final pursuit
+  K(59.3, 'stanceLow', -19, 1, {len:44, mode:"great", sw:75}),
+  K(60.18, 'charge', -21, 1, {len:50, sw:54}),
+  K(61.03, 'giantRaise', -20, 1, {len:69, sw:139}),
+  K(61.81, 'giantRaise', -23, 1, {len:76, sw:201}),
+  K(62.52, 'giantStrain', -26, 1, {len:76, sw:226}),
+  K(63.42, 'giantRaise', -28, 1, {len:74, sw:230}),
+  K(64, 'overhead', -30, 1, {len:70, sw:197}),
+  K(64.44, 'swingH', -28, 1, {len:70, sw:122}),
+  K(64.75, 'giantDown', -26, 1, {len:70, sw:76}),
+  K(65, 'slamDown', -26, 1, {hip:-18, lean:43, hand:{x:-7, y:-31}, footF:{x:-13, y:-2}, footB:{x:-41, y:-2}, sw:63.06047194, len:66.32514158, mode:"great", two:true}),
+  K(65.1, 'slamDown', -26, 1, {hip:-18, lean:43, hand:{x:-7, y:-31}, footF:{x:-13, y:-2}, footB:{x:-41, y:-2}, sw:63.06047194, len:66.32514158, mode:"great", two:true}),
+  K(65.29, 'pullBlade', -28, 1, {len:65, sw:66}),
+  K(65.86, 'guard', -23, 1, {len:46, sw:99}),
+
+  // Final clash and aftermath
+  K(66.38, 'upswing', -16, 1, {len:37, sw:144}),
+  K(67, 'upswing', 4, 1, {len:44, sw:120}),
+  K(67.55, 'recoil', -15, 1, {sw:133, len:34}),
+  K(68.09, 'windupH', -21, 1, {sw:193, two:true}),
+  K(68.5, 'crouch', -18, 1, {sw:193, two:true}),
+  K(69.29, 'followH', -14, 1, {sw:73, two:true}),
+  K(69.65, 'recoil', -25, 1, {sw:133}),
+  K(70.25, 'land', -30, 1, {sw:63}),
+  K(71.15, 'kneel', -30, 1, {sw:27}),
+  K(72.24, 'kneelLook', -30, 1, {sw:27}),
+  K(74.3, 'kneelLook', -30, 1, {sw:27, lean:12}),
 ];
 
 var RED = [
-  K(0.00, 'katanaLow', 196, -1, { len: 30, mode: 'katana' }),
-  K(4.00, 'walkA', 182, -1, { len: 30, mode: 'katana' }),
-  K(4.60, 'walkB', 154, -1, { len: 30, mode: 'katana' }),
-  K(5.20, 'walkA', 124, -1, { len: 30, mode: 'katana' }),
-  K(5.60, 'katanaLow', 106, -1, { len: 30, mode: 'katana' }),
-  K(6.00, 'draw', 90, -1, { len: 30, mode: 'katana' }),
-  K(6.40, 'katanaLow', 72, -1, { len: 30, mode: 'katana' }),
-  K(6.80, 'katanaLow', 56, -1, { len: 30, mode: 'katana' }),
-  K(7.20, 'katanaLow', 44, -1, { len: 30, mode: 'katana' }),
-  K(7.60, 'stanceLow', 38, -1, { len: 30, mode: 'katana' }),
-  K(8.00, 'sprintA', 30, -1, { len: 30, mode: 'katana' }),
-  K(8.40, 'sprintB', 26, -1, { len: 30, mode: 'katana' }),
-  K(8.60, 'katanaParry', 20, -1, { len: 30, mode: 'katana' }),
-  K(8.90, 'katanaParry', 14, -1, { len: 30, mode: 'katana' }),
-  K(9.20, 'katanaParry', 12, -1, { len: 30, mode: 'katana' }),
-  K(9.50, 'recoil', 18, -1, { len: 30, mode: 'katana' }),
-  K(10.00, 'recoil', 14, -1, { len: 30, mode: 'katana' }),
-  K(10.40, 'katanaLow', 12, -1, { len: 30, mode: 'katana' }),
-  K(10.80, 'katanaThrust', 12, -1, { len: 30, mode: 'katana' }),
-  K(11.20, 'katanaThrust', 14, -1, { len: 30, mode: 'katana' }),
-  K(11.60, 'katanaThrust', 12, -1, { len: 30, mode: 'katana' }),
-  K(12.00, 'crouch', 14, -1, { len: 30, mode: 'katana' }),
-  K(12.60, 'crouch', 14, -1, { len: 30, mode: 'katana' }),
-  K(12.90, 'slideUnder', 8, -1, { len: 30, mode: 'katana' }),
-  K(13.20, 'slideLow', -8, -1, { len: 30, mode: 'katana' }),
-  K(13.60, 'slideLow', -26, -1, { len: 30, mode: 'katana' }),
-  K(13.90, 'land', -28, -1, { len: 30, mode: 'katana' }),
-  K(14.20, 'katanaLow', -30, -1, { len: 30, mode: 'katana' }),
-  K(14.50, 'katanaSlash', -24, 1, { len: 30, mode: 'katana' }),
-  K(14.80, 'katanaSlash', -16, 1, { len: 30, mode: 'katana' }),
-  K(15.10, 'katanaParry', -18, 1, { len: 30, mode: 'katana' }),
-  K(15.60, 'katanaLow', -26, 1, { len: 30, mode: 'katana' }),
-  K(16.00, 'crouch', -30, 1, { len: 30, mode: 'katana' }),
-  K(16.60, 'crouch', -34, 1, { len: 30, mode: 'katana' }),
-  K(17.00, 'tuck', -42, 1, { len: 30, mode: 'katana', spin: -70, y: -14 }),
-  K(17.30, 'tuck', -50, 1, { len: 30, mode: 'katana', spin: -170, y: -20 }),
-  K(17.60, 'land', -56, 1, { len: 30, mode: 'katana', spin: -180, y: -2 }),
-  K(18.00, 'katanaLow', -56, 1, { len: 30, mode: 'katana' }),
-  K(18.60, 'crouch', -52, 1, { len: 30, mode: 'katana' }),
-  K(19.00, 'jumpUp', -44, 1, { len: 30, mode: 'katana', y: -14 }),
-  K(19.30, 'redAerial', -30, 1, { len: 30, mode: 'katana', y: -24 }),
-  K(19.60, 'katanaSlash', -22, 1, { len: 30, mode: 'katana', y: -10 }),
-  K(20.00, 'land', -24, 1, { len: 30, mode: 'katana' }),
-  K(20.40, 'katanaLow', -26, 1, { len: 30, mode: 'katana' }),
-  K(20.80, 'katanaLow', -30, 1, { len: 30, mode: 'katana' }),
-  K(21.20, 'crouch', -34, 1, { len: 30, mode: 'katana' }),
-  K(22.00, 'crouch', -36, 1, { len: 30, mode: 'katana' }),
-  K(23.00, 'crouch', -38, 1, { len: 30, mode: 'katana' }),
-  K(24.00, 'crouch', -38, 1, { len: 30, mode: 'katana' }),
-  K(25.00, 'crouch', -40, 1, { len: 30, mode: 'katana' }),
-  K(26.00, 'crouch', -44, 1, { len: 30, mode: 'katana' }),
-  K(26.90, 'slideLow', -52, 1, { len: 30, mode: 'katana' }),
-  K(27.20, 'sprintA', -62, 1, { len: 30, mode: 'katana' }),
-  K(27.60, 'sprintB', -74, 1, { len: 30, mode: 'katana' }),
-  K(28.00, 'land', -80, 1, { len: 30, mode: 'katana' }),
-  K(28.60, 'land', -84, 1, { len: 30, mode: 'katana' }),
-  K(29.20, 'slideLow', -90, 1, { len: 30, mode: 'katana' }),
-  K(30.00, 'land', -96, 1, { len: 30, mode: 'katana' }),
-  K(30.40, 'stanceLow', -98, 1, { len: 30, mode: 'katana' }),
-  K(31.00, 'sprintA', -90, 1, { len: 30, mode: 'katana' }),
-  K(31.60, 'sprintB', -70, 1, { len: 30, mode: 'katana' }),
-  K(32.00, 'jumpUp', -56, 1, { len: 30, mode: 'katana', y: -10 }),
-  K(32.40, 'redAerial', -40, 1, { len: 30, mode: 'katana', y: -28 }),
-  K(32.90, 'redAerial', -26, 1, { len: 30, mode: 'katana', y: -32 }),
-  K(33.20, 'katanaSlash', -20, 1, { len: 30, mode: 'katana', y: -26 }),
-  K(33.60, 'tuck', -16, 1, { len: 30, mode: 'katana', y: -14, spin: 60 }),
-  K(34.00, 'land', -22, 1, { len: 30, mode: 'katana' }),
-  K(34.40, 'katanaLow', -24, 1, { len: 30, mode: 'katana' }),
-  K(35.00, 'dualIdle', -26, 1, { len: 24, mode: 'dual' }),
-  K(35.60, 'dualCharge', -30, 1, { len: 24, mode: 'dual' }),
-  K(36.00, 'dualSlash', -18, 1, { len: 24, mode: 'dual' }),
-  K(36.40, 'dualSlash', -10, 1, { len: 24, mode: 'dual' }),
-  K(36.80, 'dualSlash', -12, 1, { len: 24, mode: 'dual' }),
-  K(37.10, 'katanaParry', -12, 1, { len: 24, mode: 'dual' }),
-  K(37.50, 'dualCharge', -14, 1, { len: 24, mode: 'dual' }),
-  K(38.00, 'jumpUp', -20, 1, { len: 24, mode: 'dual', y: -12 }),
-  K(38.40, 'tuck', -10, 1, { len: 24, mode: 'dual', y: -32, spin: -120 }),
-  K(38.80, 'tuck', 6, 1, { len: 24, mode: 'dual', y: -36, spin: -260 }),
-  K(39.20, 'land', 18, -1, { len: 24, mode: 'dual', y: -4, spin: -360 }),
-  K(39.50, 'crouch', 22, -1, { len: 24, mode: 'dual' }),
-  K(40.00, 'katanaLow', 26, -1, { len: 24, mode: 'dual' }),
-  K(41.00, 'katanaLow', 28, -1, { len: 24, mode: 'dual' }),
-  K(42.00, 'katanaLow', 30, -1, { len: 24, mode: 'dual' }),
-  K(43.00, 'sprintA', 42, -1, { len: 24, mode: 'dual' }),
-  K(43.50, 'sprintB', 48, -1, { len: 24, mode: 'dual' }),
-  K(44.00, 'jumpUp', 36, -1, { len: 24, mode: 'dual', y: -14 }),
-  K(44.40, 'land', 30, -1, { len: 24, mode: 'dual' }),
-  K(45.00, 'katanaLow', 32, -1, { len: 24, mode: 'dual' }),
-  K(45.40, 'tuck', 38, -1, { len: 24, mode: 'dual', spin: -90, y: -18 }),
-  K(45.60, 'tuck', 44, -1, { len: 24, mode: 'dual', spin: -180, y: -22 }),
-  K(46.00, 'land', 48, -1, { len: 24, mode: 'dual' }),
-  K(46.40, 'crouch', 50, -1, { len: 24, mode: 'dual' }),
-  K(47.00, 'katanaParry', 46, -1, { len: 24, mode: 'dual' }),
-  K(47.60, 'katanaParry', 40, -1, { len: 24, mode: 'dual' }),
-  K(48.00, 'katanaLow', 52, -1, { len: 24, mode: 'dual' }),
-  K(48.60, 'crouch', 52, -1, { len: 24, mode: 'dual' }),
-  K(49.00, 'jumpUp', 50, -1, { len: 24, mode: 'dual', y: -18 }),
-  K(49.60, 'jumpUp', 46, -1, { len: 24, mode: 'dual', y: -46 }),
-  K(50.00, 'dualSlash', 44, -1, { len: 24, mode: 'dual', y: -60, sw: 150 }),
-  K(50.30, 'dualSlash', 44, -1, { len: 24, mode: 'dual', y: -62, sw: 70 }),
-  K(50.70, 'tuck', 46, -1, { len: 24, mode: 'dual', y: -50, spin: -40 }),
-  K(51.00, 'land', 52, -1, { len: 24, mode: 'dual', y: -8 }),
-  K(51.60, 'stanceLow', 54, -1, { len: 24, mode: 'dual' }),
-  K(52.00, 'dualIdle', 54, -1, { len: 24, mode: 'dual' }),
-  K(52.60, 'dualIdle', 54, -1, { len: 24, mode: 'dual' }),
-  K(53.00, 'sidestep', 62, -1, { len: 24, mode: 'dual' }),
-  K(53.40, 'sidestep', 66, -1, { len: 24, mode: 'dual' }),
-  K(53.80, 'sprintA', 58, -1, { len: 24, mode: 'dual' }),
-  K(54.20, 'katanaSlash', 46, -1, { len: 24, mode: 'dual' }),
-  K(54.60, 'tuck', 52, -1, { len: 24, mode: 'dual', y: -26, spin: 120 }),
-  K(55.00, 'land', 58, -1, { len: 24, mode: 'dual', spin: 180 }),
-  K(55.40, 'stance', 60, -1, { len: 24, mode: 'dual' }),
-  K(55.80, 'dualCharge', 58, -1, { len: 40, mode: 'energy' }),
-  K(56.00, 'energySlash', 52, -1, { len: 40, mode: 'energy' }),
-  K(56.60, 'energySlash', 44, -1, { len: 58, mode: 'energy' }),
-  K(57.00, 'energyGuard', 44, -1, { len: 58, mode: 'energy' }),
-  K(57.60, 'energyGuard', 42, -1, { len: 58, mode: 'energy' }),
-  K(58.00, 'recoil', 48, -1, { len: 58, mode: 'energy' }),
-  K(58.70, 'stance', 54, -1, { len: 58, mode: 'energy' }),
-  K(59.30, 'stanceLow', 58, -1, { len: 58, mode: 'energy' }),
-  K(60.00, 'energyGuard', 56, -1, { len: 58, mode: 'energy' }),
-  K(61.00, 'energyGuard', 54, -1, { len: 58, mode: 'energy' }),
-  K(62.00, 'stanceLow', 50, -1, { len: 58, mode: 'energy' }),
-  K(62.60, 'stanceLow', 48, -1, { len: 58, mode: 'energy' }),
-  K(63.00, 'sprintA', 40, -1, { len: 58, mode: 'energy' }),
-  K(63.40, 'sprintB', 32, -1, { len: 58, mode: 'energy' }),
-  K(63.80, 'crouch', 30, -1, { len: 58, mode: 'energy' }),
-  K(64.10, 'slideUnder', 26, -1, { len: 58, mode: 'energy', sw: 200 }),
-  K(64.60, 'slideLow', 22, -1, { len: 58, mode: 'energy' }),
-  K(65.00, 'slideLow', 18, -1, { len: 58, mode: 'energy' }),
-  K(65.40, 'land', 18, -1, { len: 40, mode: 'energy' }),
-  K(65.80, 'katanaLow', 18, -1, { len: 34, mode: 'energy' }),
-  K(66.00, 'crouch', 18, -1, { len: 30, mode: 'katana' }),
-  K(66.40, 'jumpUp', 16, -1, { len: 30, mode: 'katana', y: -20 }),
-  K(66.70, 'redAerial', 14, -1, { len: 30, mode: 'katana', y: -36 }),
-  K(67.00, 'katanaSlash', 14, -1, { len: 30, mode: 'katana', y: -34, sw: 70 }),
-  K(67.20, 'katanaSlash', 14, -1, { len: 30, mode: 'katana', y: -30, sw: 70 }),
-  K(68.00, 'katanaSlash', 14, -1, { len: 30, mode: 'katana', y: -18, sw: 76 }),
-  K(68.60, 'land', 16, -1, { len: 30, mode: 'katana' }),
-  K(69.00, 'stanceLow', 16, -1, { len: 30, mode: 'katana' }),
-  K(70.00, 'stance', 16, -1, { len: 30, mode: 'katana' }),
-  K(71.00, 'exhausted', 16, -1, { len: 30, mode: 'katana' }),
-  K(72.00, 'exhausted', 16, -1, { len: 30, mode: 'katana' }),
-  K(73.00, 'acknowledge', 16, -1, { len: 30, mode: 'katana' }),
-  K(74.30, 'acknowledge', 16, -1, { len: 30, mode: 'katana' })
+  // Confrontation
+  K(0, 'katanaLow', 111, -1, {len:30, mode:"katana"}),
+  K(3.3, 'walkA', 95, -1, {len:30, mode:"katana"}),
+  K(4.6, 'walkB', 90, -1, {len:30, mode:"katana"}),
+  K(5.2, 'walkA', 74, -1, {len:30, mode:"katana"}),
+  K(5.6, 'katanaLow', 65, -1, {len:30, mode:"katana"}),
+  K(6, 'draw', 57, -1, {len:30, mode:"katana"}),
+  K(6.4, 'katanaLow', 48, -1, {len:30, mode:"katana"}),
+  K(6.8, 'katanaLow', 40, -1, {len:30, mode:"katana"}),
+  K(7.2, 'katanaLow', 33, -1, {len:30, mode:"katana"}),
+  K(7.6, 'stanceLow', 30, -1, {len:30, mode:"katana"}),
+  K(8, 'sprintA', 26, -1, {len:30, mode:"katana"}),
+  K(8.4, 'sprintB', 24, -1, {len:30, mode:"katana"}),
+
+  // First exchange
+  K(8.6, 'katanaParry', 21, -1, {len:30, mode:"katana"}),
+  K(8.9, 'katanaParry', 14, -1, {len:30, mode:"katana"}),
+  K(9.2, 'katanaParry', 12, -1, {len:30, mode:"katana"}),
+  K(9.6, 'recoil', 35, -1, {sw:162}),
+  K(10.4, 'katanaLow', 36, -1, {sw:45}),
+  K(11.63, 'recoil', 41, -1, {sw:151}),
+
+  // Slide and overhead counter
+  K(12.3, 'crouch', 36, -1, {sw:32}),
+  K(12.62, 'slideUnder', 33, -1, {sw:18}),
+  K(12.87, 'slideUnder', 20, -1, {lean:69, sw:65}),
+  K(13.04, 'slideUnder', 5, -1, {lean:73, sw:100}),
+  K(13.24, 'slideUnder', -13, -1, {lean:71, sw:127}),
+  K(13.5, 'slideLow', -31, -1, {lean:52, sw:146}),
+  K(13.82, 'land', -43, -1, {sw:153}),
+  K(14.23, 'katanaLow', -47, 1, {sw:56}),
+  K(14.43, 'katanaHigh', -46, 1, {sw:147}),
+  K(14.8, 'katanaSlash', -16, 1, {len:30, mode:"katana"}),
+  K(15.1, 'katanaParry', -18, 1, {len:30, mode:"katana"}),
+  K(15.76, 'recoil', -52, 1, {sw:159}),
+  K(16.58, 'crouch', -40, 1, {sw:20}),
+  K(16.96, 'jumpUp', -53, 1, {y:-14, sw:90}),
+  K(17.27, 'tuck', -62, 1, {y:-33, spin:-105, sw:90}),
+  K(17.54, 'tuck', -76, 1, {y:-26, spin:-228, sw:84}),
+  K(17.87, 'land', -83, 1, {spin:-360, sw:62}),
+
+  // Aerial riposte
+  K(18.4, 'land', -75, 1, {sw:66}),
+  K(18.94, 'sprintB', -58, 1, {sw:89}),
+  K(19.06, 'jumpUp', -50, 1, {y:-11, sw:66}),
+  K(19.3, 'redAerial', -30, 1, {len:30, mode:"katana", y:-24}),
+  K(19.6, 'katanaSlash', -22, 1, {len:30, mode:"katana", y:-10}),
+  K(19.98, 'aerial', -40, 1, {y:-11, sw:140}),
+  K(20.26, 'land', -43, 1, {sw:44}),
+  K(20.63, 'recoil', -47, 1, {sw:39}),
+
+  // The greatsword
+  K(21.38, 'crouch', -49, 1, {sw:45}),
+  K(22.3, 'sidestep', -45, 1, {len:28, mode:"katana", sw:31}),
+  K(23.65, 'stanceLow', -57, 1, {len:27, mode:"katana", sw:35}),
+  K(24.4, 'katanaLow', -64, 1, {len:26, mode:"katana", sw:32}),
+  K(25, 'crouch', -40, 1, {len:30, mode:"katana"}),
+  K(26, 'crouch', -44, 1, {len:30, mode:"katana"}),
+  K(26.9, 'slideLow', -52, 1, {len:30, mode:"katana"}),
+  K(27.2, 'sprintA', -62, 1, {len:30, mode:"katana"}),
+  K(27.6, 'sprintB', -74, 1, {len:30, mode:"katana"}),
+  K(28, 'land', -80, 1, {len:30, mode:"katana"}),
+  K(28.6, 'land', -84, 1, {len:30, mode:"katana"}),
+  K(29.2, 'slideLow', -90, 1, {len:30, mode:"katana"}),
+  K(30, 'land', -96, 1, {len:30, mode:"katana"}),
+  K(30.4, 'stanceLow', -98, 1, {len:30, mode:"katana"}),
+
+  // Return and dual blades
+  K(31, 'sprintA', -90, 1, {len:30, mode:"katana"}),
+  K(31.6, 'sprintB', -70, 1, {len:30, mode:"katana"}),
+  K(32, 'jumpUp', -56, 1, {len:30, mode:"katana", y:-10}),
+  K(32.4, 'redAerial', -40, 1, {len:30, mode:"katana", y:-28}),
+  K(32.9, 'redAerial', -26, 1, {len:30, mode:"katana", y:-32}),
+  K(33.2, 'katanaSlash', -20, 1, {len:30, mode:"katana", y:-26}),
+  K(33.6, 'tuck', -16, 1, {len:30, mode:"katana", y:-14, spin:60}),
+  K(33.68, 'tuck', -42, 1, {y:-19, sw:153}),
+  K(34.11, 'land', -45, 1, {sw:70}),
+  K(34.6, 'katanaLow', -53, 1, {sw:40}),
+  K(35, 'dualIdle', -54, 1, {len:24, mode:"dual", sw:114}),
+  K(35.75, 'dualCharge', -50, 1, {len:24, mode:"dual", sw:166}),
+  K(36, 'dualSlash', -18, 1, {len:24, mode:"dual"}),
+  K(36.4, 'dualSlash', -10, 1, {len:24, mode:"dual"}),
+  K(36.8, 'dualSlash', -12, 1, {len:24, mode:"dual"}),
+  K(37.1, 'katanaParry', -12, 1, {len:24, mode:"dual"}),
+  K(37.41, 'dualCharge', -45, 1, {sw:175}),
+  K(37.9, 'crouch', -37, 1, {sw:71}),
+
+  // Crossing into the meteor shower
+  K(38.33, 'jumpUp', -25, 1, {y:-21, sw:160}),
+  K(38.62, 'tuck', -9, 1, {y:-49, spin:-132, sw:135}),
+  K(38.93, 'tuck', 16, 1, {y:-52, spin:-267, sw:136}),
+  K(39.21, 'aerial', 37, -1, {y:-24, spin:-360, sw:117}),
+  K(39.58, 'land', 47, -1, {sw:46}),
+  K(40, 'dualIdle', 50, -1, {sw:47}),
+  K(41.17, 'dualIdle', 49, -1, {sw:44}),
+  K(42.48, 'crouch', 53, -1, {sw:60}),
+  K(43.05, 'sprintA', 71, -1, {sw:43}),
+  K(43.6, 'sprintB', 76, -1, {sw:73}),
+  K(44.21, 'jumpUp', 68, -1, {y:-12, sw:122}),
+  K(44.68, 'land', 55, -1, {sw:51}),
+  K(45.03, 'crouch', 46, -1, {sw:146}),
+  K(45.41, 'jumpUp', 57, -1, {y:-22, sw:129}),
+  K(45.72, 'tuck', 70, -1, {y:-25, spin:-102, sw:164}),
+  K(46.07, 'tuck', 78, -1, {y:-19, spin:-250, sw:140}),
+  K(46.36, 'land', 80, -1, {spin:-360, sw:65}),
+  K(46.67, 'guard', 75, -1, {sw:129}),
+  K(47, 'katanaParry', 46, -1, {len:24, mode:"dual"}),
+  K(47.6, 'katanaParry', 40, -1, {len:24, mode:"dual"}),
+
+  // Meteor split
+  K(48, 'katanaLow', 52, -1, {len:24, mode:"dual"}),
+  K(48.25, 'recoil', 68, -1, {sw:140}),
+  K(48.83, 'crouch', 78, -1, {sw:99}),
+  K(49.16, 'jumpUp', 85, -1, {y:-12, sw:155}),
+  K(49.63, 'aerial', 82, -1, {y:-33, sw:171}),
+  K(49.93, 'dualSlash', 75, -1, {hip:-54, hand:{x:58, y:-66}, sw:140}),
+  K(50+1/FPS, 'dualSlash', 74, -1, {hip:-55, hand:{x:57, y:-63}, sw:77.00538321}),
+  K(50.19, 'dualSlash', 76, -1, {hip:-54, sw:48}),
+  K(50.58, 'tuck', 81, -1, {y:-21, spin:45, sw:80}),
+  K(51, 'land', 85, -1, {sw:80}),
+  K(51.6, 'stanceLow', 79, -1, {sw:67}),
+
+  // Cleaver and fused blade
+  K(52.42, 'dualIdle', 69, -1, {sw:102}),
+  K(52.86, 'crouch', 66, -1, {sw:157}),
+  K(53.14, 'sprintA', 76, -1, {sw:54}),
+  K(53.42, 'land', 82, -1, {sw:69}),
+  K(54.01, 'crouch', 72, -1, {sw:142}),
+  K(54.34, 'jumpUp', 59, -1, {y:-18, sw:170}),
+  K(54.57, 'aerial', 52, -1, {y:-26, sw:113}),
+  K(54.83, 'tuck', 60, -1, {y:-20, spin:40, sw:88}),
+  K(55.18, 'land', 69, -1, {sw:83}),
+  K(55.58, 'dualCharge', 78, -1, {sw:128}),
+  K(55.8, 'dualCharge', 58, -1, {len:40, mode:"energy"}),
+  K(56, 'energySlash', 52, -1, {len:40, mode:"energy"}),
+  K(56.6, 'energySlash', 72, -1, {len:58, mode:"energy"}),
+  K(57, 'energyGuard', 72, -1, {len:58, mode:"energy"}),
+  K(57.68, 'recoil', 73, -1, {sw:146}),
+  K(58.24, 'recoil', 84, -1, {sw:146}),
+
+  // Final pursuit
+  K(59.35, 'energyGuard', 83, -1, {sw:103}),
+  K(60.95, 'energyGuard', 83, -1, {sw:118}),
+  K(62.01, 'stanceLow', 71, -1, {sw:100}),
+  K(63.24, 'crouch', 48, -1, {sw:75}),
+  K(63.84, 'crouch', 45, -1, {sw:81}),
+  K(64.18, 'slideLow', 53, -1, {lean:-44, sw:112}),
+  K(64.58, 'slideUnder', 72, -1, {lean:-65, sw:178}),
+  K(64.9, 'slideUnder', 85, -1, {lean:-62, sw:181}),
+  K(65.22, 'land', 91, -1, {len:44, sw:167}),
+  K(65.58, 'recoil', 86, -1, {len:30, mode:"katana", sw:122}),
+
+  // Final clash and aftermath
+  K(66.11, 'crouch', 72, -1, {sw:98}),
+  K(66.38, 'jumpUp', 64, -1, {y:-17, sw:162}),
+  K(66.7, 'redAerial', 14, -1, {len:30, mode:"katana", y:-36}),
+  K(67, 'katanaSlash', 14, -1, {len:30, mode:"katana", y:-34, sw:70}),
+  K(67.2, 'katanaSlash', 14, -1, {len:30, mode:"katana", y:-30, sw:70}),
+  K(67.55, 'aerial', 56, -1, {y:-18, sw:119}),
+  K(67.95, 'land', 61, -1, {sw:69}),
+  K(68.39, 'katanaHigh', 67, -1, {sw:194}),
+  K(69.31, 'recoil', 59, -1, {sw:80}),
+  K(69.71, 'land', 74, -1, {sw:65}),
+  K(70.34, 'stanceLow', 69, -1, {sw:53}),
+  K(71.14, 'exhausted', 67, -1, {sw:36}),
+  K(72.28, 'exhausted', 67, -1, {sw:36}),
+  K(74.3, 'acknowledge', 67, -1, {sw:33}),
 ];
 
 /* =========================================================================
@@ -814,11 +854,16 @@ function resolveTrack(tr){
     if (k.two !== undefined) p.two = k.two;
     if (k.lean !== undefined) p.lean = k.lean;
     if (k.spin !== undefined) p.spin = k.spin;
+    if (k.head !== undefined) p.head = k.head;
     var hipY = p.hip + (k.y || 0);
+    var ground = !k.y && !p.spin && !/^(jumpUp|aerial|redAerial|tuck)$/.test(k.p);
+    var ankle = function(foot){
+      return {x:k.x+foot[0]*k.face,y:ground ? -2 : Math.min(-2,hipY+foot[1])};
+    };
     var node = {
       t: k.t, name: k.p, p: p, x: k.x, face: k.face, yOff: k.y || 0, hipY: hipY,
-      footF: { x: k.x + p.fF[0] * k.face, y: hipY + p.fF[1] },
-      footB: { x: k.x + p.fB[0] * k.face, y: hipY + p.fB[1] }
+      footF:k.footF || ankle(p.fF), footB:k.footB || ankle(p.fB), hand:k.hand || null,
+      ground:ground, explicit:!!k.footF, turning:!!k.turning
     };
     out.push(node);
     prev = node;
@@ -826,38 +871,93 @@ function resolveTrack(tr){
   return out;
 }
 
-function nodeState(a, b, u){
-  var pa = a.p, pb = b.p, p = {};
-  p.hip = lerp(pa.hip, pb.hip, u);
-  p.lean = lerp(pa.lean, pb.lean, u);
-  p.head = lerp(pa.head, pb.head, u);
-  p.spin = lerp(pa.spin, pb.spin, u);
-  p.shF = lerp(pa.shF, pb.shF, u);
-  p.elF = lerp(pa.elF, pb.elF, u);
-  p.shB = lerp(pa.shB, pb.shB, u);
-  p.elB = lerp(pa.elB, pb.elB, u);
-  p.sw = lerp(pa.sw, pb.sw, u);
-  p.len = lerp(pa.len, pb.len, u);
-  p.mode = a.p.mode;
-  p.two = a.p.two;
-  p.fF = a.p.fF; p.fB = a.p.fB;
-  var us = clamp(u, 0, 1);
+function nearAngle(a,b){
+  return a + ((b-a+180)%360+360)%360-180;
+}
+
+function projectedShoulder(x, y, lean, heading, front){
+  var nx = Math.cos(lean), ny = Math.sin(lean);
+  var spread = (front ? 2.1 : -2)*heading;
+  return {x:x+ny*D.torso+nx*spread,y:y-nx*D.torso+ny*spread+(front ? 0 : .5)};
+}
+
+function wristAt(node, front){
+  if (front && node.hand) return node.hand;
+  var p = node.p, lean = p.lean*node.face*Math.PI/180;
+  var sh = projectedShoulder(node.x,node.hipY,lean,node.face,front);
+  return armFK(sh,front ? p.shF : p.shB,front ? p.elF : p.elB,node.face).wrist;
+}
+
+function pointMix(a,b,u){
+  return {x:lerp(a.x,b.x,u),y:lerp(a.y,b.y,u)};
+}
+
+// Alternate an explicit world-space support foot with a lifted swing foot.
+// Landing keys carry their own position so the following pose inherits the plant.
+function feetAt(a,b,u){
+  if (a.explicit || b.explicit || !a.ground || !b.ground) {
+    return [pointMix(a.footF,b.footF,u),pointMix(a.footB,b.footB,u)];
+  }
+  var dx=b.x-a.x, direction=Math.sign(dx);
+  var stride=/^sprint/.test(a.name) ? 18 : 13;
+  var moving=/^(walk|sprint)/.test(a.name) || /^(walk|sprint)/.test(b.name);
+  if (!moving || Math.abs(dx)<6){
+    var slide=/^slide/.test(a.name) || /^slide/.test(b.name);
+    var time = slide ? u : smooth(clamp((u-.30)/.70,0,1));
+    return [pointMix(a.footF,b.footF,time),pointMix(a.footB,b.footB,time)];
+  }
+  var n = Math.max(2,Math.ceil(Math.abs(dx)/stride/2)*2);
+  var step = Math.min(n-1,Math.floor(u*n)), v=u*n-step;
+  var leg=step%2, fi=a.name.endsWith('B') ? 1 : 0;
+  var before=[a.footF,a.footB], after=[b.footF,b.footB];
+  function land(which,index){
+    if (index<0) return before[which];
+    if (index>=n-2) return after[which];
+    return {x:a.x+dx*(index+1)/n+direction*Math.min(7,Math.abs(dx)/n*.57),y:-2};
+  }
+  var out=[];
+  for (var k=0;k<2;k++){
+    var active = (k^fi) === leg;
+    if (active){
+      var heel = pointMix(land(k,step-2),land(k,step),smooth(v));
+      heel.y -= Math.sin(Math.PI*v)*(stride===18 ? 7.2 : 4.5);
+      out.push(heel);
+    } else out.push(land(k,step-1));
+  }
+  return out;
+}
+
+function nodeState(a, b, u, linear){
+  var pa=a.p, pb=b.p, p={};
+  p.hip=lerp(pa.hip,pb.hip,u);
+  p.head=lerp(pa.head*a.face,pb.head*b.face,u);
+  p.spin=lerp(pa.spin,nearAngle(pa.spin,pb.spin),u);
+  // A roll can carry through a whole revolution when explicitly keyed.
+  if (pb.spin !== 0) p.spin=lerp(pa.spin,pb.spin,u);
+  p.len=lerp(pa.len,pb.len,u);
+  p.mode=a.p.mode;
+  p.two=lerp(Number(pa.two),Number(pb.two),u);
+  p.lean=lerp(pa.lean*a.face,pb.lean*b.face,u);
+  var startAngle=pa.sw*a.face, endAngle=pb.sw*b.face;
+  p.sw=lerp(startAngle,a.face===b.face && a.explicit && b.explicit && !a.turning ? endAngle : nearAngle(startAngle,endAngle),u);
+  var facingChange = a.face !== b.face;
+  var heading = facingChange ? a.face*Math.cos(Math.PI*u) : a.face;
+  var feet=feetAt(a,b,linear);
+  var x=lerp(a.x,b.x,u), y=lerp(a.hipY,b.hipY,u);
+  var target=pointMix(wristAt(a,true),wristAt(b,true),u);
+  var freeHand=pointMix(wristAt(a,false),wristAt(b,false),u);
   return {
-    pose: p, x: lerp(a.x, b.x, u), yOff: lerp(a.yOff, b.yOff, u),
-    face: a.face, hipY: lerp(a.hipY, b.hipY, u),
-    footF: { x: lerp(a.footF.x, b.footF.x, u), y: lerp(a.footF.y, b.footF.y, u) },
-    footB: { x: lerp(a.footB.x, b.footB.x, u), y: lerp(a.footB.y, b.footB.y, u) },
-    speed: (b.x - a.x) / Math.max(0.0001, b.t - a.t),
-    // A facing change is a turn, not a one-frame mirror flip: the body squashes
-    // edge-on over the last 0.12 s of the segment and comes back out mirrored.
-    turn: a.face !== b.face ? us : 0
+    pose:p,x:x,hipY:y,face:heading<0 ? -1 : 1,heading:heading,
+    footF:feet[0],footB:feet[1],target:target,freeHand:freeHand,
+    gate:a.gate && b.gate,
+    speed:a===b ? 0 : (b.x-a.x)/Math.max(.0001,b.t-a.t)*6*linear*(1-linear)
   };
 }
 
 function sampleTrack(tr, t){
   var n = tr.length;
-  if (t <= tr[0].t) return nodeState(tr[0], tr[0], 0);
-  if (t >= tr[n - 1].t) return nodeState(tr[n - 1], tr[n - 1], 0);
+  if (t <= tr[0].t) return nodeState(tr[0], tr[0], 0, 0);
+  if (t >= tr[n - 1].t) return nodeState(tr[n - 1], tr[n - 1], 0, 0);
   var lo = 0, hi = n - 1;
   while (hi - lo > 1){
     var m = (lo + hi) >> 1;
@@ -865,81 +965,193 @@ function sampleTrack(tr, t){
   }
   var a = tr[lo], b = tr[hi];
   var u = (t - a.t) / Math.max(0.0001, b.t - a.t);
-  return nodeState(a, b, smooth(clamp(u, 0, 1)));
+  u=clamp(u,0,1);
+  var authored = a.gate && b.gate;
+  var blend=smooth(u);
+  return nodeState(a,b,blend,authored ? blend : u);
 }
 
-var TR_BLUE = resolveTrack(BLUE);
-var TR_RED = resolveTrack(RED);
+// Hands, heels and center of mass are blocked together in world space.
+// Rows are [frame, hip x/y, torso, lead heel x/y, rear heel x/y,
+// lead wrist x/y, blade angle, blade length]. Each heel stays fixed during load.
+var GATE_BLUE = [
+  [0,   -37,-22,  7, -27,-2,-48,-2, -23,-32, 126,33],
+  [13,  -39,-21,  2, -27,-2,-48,-2, -27,-29, 122,33],
+  [27,  -41,-21, -8, -27,-2,-48,-2, -31,-29, 132,33],
+  [40,  -42,-22,-12, -27,-2,-48,-2, -46,-42, 201,43],
+  [54,  -43,-21,-13, -27,-2,-48,-2, -50,-44, 250,61],
+  [64,  -43,-20,-16, -27,-2,-48,-2, -51,-42, 248,62],
+  [74,  -44,-19,-17, -27,-2,-48,-2, -52,-41, 243,62],
+  [80,  -42,-22, -8, -26,-4,-48,-2, -41,-49, 191,62],
+  [85,  -38,-23,  8, -21,-8,-48,-2, -27,-51, 148,62],
+  [89,  -34,-23, 24, -16,-7,-48,-2, -15,-43, 108,62],
+  [93,  -32,-21, 38, -16,-2,-48,-2,  -9,-37,  76,62],
+  [97,  -31,-18, 43, -16,-2,-48,-2,  -8,-34,  61,62],
+  [99,  -30,-17, 48, -16,-2,-48,-2,  -7,-33,  Math.acos(33/64.1)*180/Math.PI,62],
+  [103, -30,-17, 48, -16,-2,-48,-2,  -7,-33,  Math.acos(33/64.1)*180/Math.PI,62],
+  [109, -31,-15, 49, -16,-2,-48,-2,  -9,-31,  Math.acos(31/64.1)*180/Math.PI,62],
+  [117, -32,-16, 43, -16,-2,-48,-2, -10,-32,  Math.acos(32/64.1)*180/Math.PI,62],
+  [130, -34,-19, 29, -16,-2,-48,-2, -13,-33,  66,60],
+  [149, -34,-21, 22, -16,-2,-48,-2, -15,-34,  83,50]
+];
+var GATE_RED = [
+  [0,    25,-22,  7, 14,-2, 37,-2, 17,-30,  33,26],
+  [26,   25,-21, 10, 14,-2, 37,-2, 17,-26,  40,26],
+  [42,   26,-20,  9, 14,-2, 37,-2, 17,-27,  54,26],
+  [60,   28,-19,  5, 14,-2, 37,-2, 17,-26,  66,26],
+  [76,   27,-17, 12, 14,-2, 37,-2, 15,-29,  63,26],
+  [83,   29,-13, -5, 14,-2, 38,-2, 23,-30, -27,26],
+  [87,   36,-11,-36, 21,-3, 47,-5, 31,-25, -76,26],
+  [90,   48, -9,-62, 33,-5, 60,-4, 51,-25, -96,26],
+  [93,   65, -8,-76, 52,-6, 71,-4, 68,-24,-107,26],
+  [97,   70, -7,-78, 59,-3, 76,-2, 76,-26,-102,26],
+  [100,  72, -7,-77, 59,-2, 78,-2, 79,-27, -90,26],
+  [107,  73, -8,-65, 59,-2, 80,-2, 81,-27, -88,26],
+  [115,  73,-10,-44, 59,-2, 80,-2, 76,-22,-104,26],
+  [125,  72,-14,-24, 59,-2, 80,-2, 67,-20,-135,26],
+  [136,  70,-18,  3, 59,-2, 80,-2, 61,-26,-197,26],
+  [149,  68,-20, 15, 59,-2, 80,-2, 53,-33,-224,26]
+];
+
+function gateTrack(rows, face, mirror, offset){
+  return rows.map(function(k){
+    var p = P({ lean: k[3], head: 0, sw: k[10], len: k[11], two: face===1 ? smooth(clamp(k[0]/19,0,1)) : 0,
+      mode: face===1 ? 'great' : 'katana', shB: -43, elB: 28 });
+    function stageX(x){ return mirror ? -x-39 : x; }
+    return { t:offset+k[0]/FPS,p:p,x:stageX(k[1]),hipY:k[2],face:mirror ? -face : face,
+      footF:{x:stageX(k[4]),y:k[5]},footB:{x:stageX(k[6]),y:k[7]},
+      hand:{x:stageX(k[8]),y:k[9]},gate:true,explicit:true,ground:true };
+  });
+}
+var GATE_B=gateTrack(GATE_BLUE,1,false,0), GATE_R=gateTrack(GATE_RED,-1,false,0);
+
+// Each exchange specifies a shared target, then separate chest and wrist
+// blocking for the attacking and defending actor. Hilt directions are derived
+// from the same target while the adjacent keys control loading and release.
+// Actor tuple: [centerX, hipY, facing, lean, wristX, wristY].
+var CONTACTS = [
+  [9,        0,-35, [-31,-21, 1, 20,-10,-42], [ 31,-19,-1,-8, 17,-27], 'clash',1.15],
+  [11.1,     3,-32, [-27,-22, 1, -6,-13,-26], [ 31,-22,-1,24, 15,-35], 'parry',.68],
+  [15+2/30, -9,-30, [ 20,-21,-1,-10, 13,-24], [-39,-20, 1,20,-19,-39], 'clash',1.02],
+  [19+17/30,-17,-47,[  9,-23,-1,  5,  2,-40], [-41,-42, 1,26,-22,-54], 'clash',.92],
+  [33.2,   -28,-51, [ -1,-23,-1, 10, -9,-41], [-45,-44, 1,28,-26,-60], 'clash',1.2],
+  [36+13/30,-14,-31,[ 12,-20,-1,  9,  1,-40], [-41,-24, 1,31,-24,-24], 'clash',.8],
+  [36.8,   -10,-35, [ 12,-23,-1,-10,  3,-28], [-42,-20, 1,12,-24,-39], 'parry',.85],
+  [47+19/30,33,-33, [  4,-22, 1, 24, 19,-41], [ 60,-18,-1, 5, 48,-26], 'clash',.99],
+  [56+2/30, 41,-32, [ 11,-21, 1,  5, 24,-27], [ 72,-21,-1,23, 54,-38], 'clash',1.1],
+  [57.2,    41,-40, [ 12,-17, 1, 22, 30,-29], [ 70,-20,-1,12, 55,-51], 'clash',.80],
+  [67+2/30, 23,-56, [ -5,-23, 1, 18,  9,-41], [ 48,-48,-1,25, 32,-63], 'clash',1.45],
+  [69,      22,-33, [ -8,-19, 1, 23,  8,-43], [ 52,-19,-1,27, 34,-25], 'ultClash',1.75]
+];
+
+function contactKeys(tr, who){
+  for (var c of CONTACTS){
+    var time=c[0], data=c[who==='blue' ? 3 : 4], head=data[0], hip=data[1], face=data[2];
+    var thrust=(who==='blue') === (c[5]!=='parry') && time!==19+17/30 && time!==33.2;
+    var lean=data[3], hand={x:data[4],y:data[5]};
+    var mode=who==='blue' ? (time>=52 && time<60 ? 'cleaver':'great')
+                          : time>=55 && time<63 ? 'energy' : time>=35 && time<55 ? 'dual':'katana';
+    var length=mode==='cleaver' ? 40 : mode==='energy' ? 58 : mode==='dual' ? 24 : who==='blue' ? 34 : 30;
+    var y=hip < -30;
+    var reachX=thrust ? 12 : 9;
+    var feet=[{x:head+face*reachX,y:y ? hip+16 : -2},{x:head-face*13,y:y ? hip+19 : -2}];
+    var angle=Math.atan2((c[1]-hand.x)*face,c[2]-hand.y)*180/Math.PI;
+    var start = time === 36.8 ? .16 : thrust ? .43 : .31;
+    var recover = time === 36+13/30 ? .13 : thrust ? .23 : .36;
+    var anticipation=angle+(thrust ? 56 : -19);
+    var recoil=angle+(time===36+13/30 ? 12 : thrust ? -30 : 23);
+    var step = thrust && !y ? 4 : 0;
+    var guard = {x:hand.x-face*(thrust?12:6), y:hand.y-(thrust?6:2)};
+    function key(t,x,hipY,torso,wrist,sw,footF,footB){
+      return K(t, 'guard', x,face,{hip:hipY,lean:torso,sw:sw,hand:wrist,
+        footF:footF,footB:footB,two:who==='blue',mode:mode,len:length,turning:true});
+    }
+    var authored=[
+      key(time-start,head-step*2,hip+1,thrust ? lean-26 : lean-10,guard,anticipation,
+          {x:feet[0].x-face*step*2,y:feet[0].y},feet[1]),
+      key(time-.10,head-step,hip-1,lean-(thrust?14:5),
+          {x:lerp(guard.x,hand.x,.63),y:lerp(guard.y,hand.y,.69)},
+          lerp(anticipation,angle,.52),{x:feet[0].x-face*step*.6,y:feet[0].y-step*.8},feet[1]),
+      key(time,head,hip,lean,hand,angle,feet[0],feet[1]),
+      key(time+recover,head+(thrust?2:-3)*face,hip+2,lean+(thrust?12:-14),
+          {x:hand.x+face*(thrust?1:-5),y:hand.y+(thrust?7:4)},recoil,feet[0],feet[1])
+    ];
+    tr=tr.filter(function(k){
+      var guard=k.turning ? 1e-6 : .17;
+      return k.t<time-start-guard || k.t>time+recover+guard;
+    }).concat(authored);
+  }
+  return tr.sort(function(a,b){return a.t-b.t;});
+}
+
+function spliceGate(tr, track){
+  var tail=track[track.length-1].t;
+  return tr.filter(function(n){return n.t<GATE_START || n.t>tail;}).concat(track)
+    .sort(function(a,b){return a.t-b.t;});
+}
+
+var TR_BLUE=spliceGate(resolveTrack(contactKeys(BLUE,'blue')),gateTrack(GATE_BLUE,1,true,GATE_START));
+var TR_RED=spliceGate(resolveTrack(contactKeys(RED,'red')),gateTrack(GATE_RED,-1,true,GATE_START));
 
 /* =========================================================================
    11. SKELETON CONSTRUCTION
    ========================================================================= */
-function rotateSkeleton(sk, origin, ang){
-  var c = Math.cos(ang), s = Math.sin(ang);
-  var keys = ['top', 'neck', 'head', 'shF', 'shB', 'elbowF', 'hand', 'elbowB', 'handB',
-              'kneeF', 'footF', 'kneeB', 'footB', 'hilt', 'tip'];
-  for (var i = 0; i < keys.length; i++){
-    var q = sk[keys[i]];
-    var dx = q.x - origin.x, dy = q.y - origin.y;
-    q.x = origin.x + dx * c - dy * s;
-    q.y = origin.y + dx * s + dy * c;
+function rotateSkeleton(sk, origin, angle){
+  var c = Math.cos(angle), s = Math.sin(angle);
+  for (var key of ['top','neck','head','shF','shB','elbowF','hand','elbowB','handB',
+                    'hipF','hipB','kneeF','footF','kneeB','footB','hilt','tip']){
+    var p = sk[key], x = p.x-origin.x, y = p.y-origin.y;
+    sk[key] = {x:origin.x+x*c-y*s, y:origin.y+x*s+y*c};
   }
-  var ndx = sk.dir.x * c - sk.dir.y * s, ndy = sk.dir.x * s + sk.dir.y * c;
-  sk.dir = { x: ndx, y: ndy };
+  var d = sk.dir;
+  sk.dir = {x:d.x*c-d.y*s,y:d.x*s+d.y*c};
 }
 
 function buildSkeleton(st){
   var p = st.pose, face = st.face;
   var hip = { x: st.x, y: st.hipY };
-  var lean = p.lean * Math.PI / 180;
-  var tx = Math.sin(lean) * face, ty = -Math.cos(lean);
-  var top = { x: hip.x + tx * D.torso, y: hip.y + ty * D.torso };
-  var ha = p.head * Math.PI / 180;
-  var neck = { x: top.x + tx * 2, y: top.y + ty * 2 };
-  var head = { x: top.x + tx * (D.neck + D.head) + Math.sin(ha) * face * 2,
-               y: top.y + ty * (D.neck + D.head) + Math.cos(ha) * 2 };
-  var shF = { x: top.x + face * 1.4, y: top.y + 1.0 };
-  var shB = { x: top.x - face * 1.4, y: top.y + 0.6 };
-  var af = armFK(shF, p.shF, p.elF, face);
-  var hilt = af.wrist;
-  var swA = p.sw * Math.PI / 180;
-  var dir = { x: Math.sin(swA) * face, y: Math.cos(swA) };
-  var tip = { x: hilt.x + dir.x * p.len, y: hilt.y + dir.y * p.len };
-  var bEl, bHand;
+  var lean = p.lean * Math.PI / 180, heading=st.heading;
+  var tx = Math.sin(lean), ty = -Math.cos(lean), nx = -ty*heading, ny = tx*heading;
+  var top = {x:hip.x+tx*D.torso, y:hip.y+ty*D.torso};
+  var neck = {x:top.x+tx*2, y:top.y+ty*2};
+  var head = {x:neck.x+tx*5.6+Math.sin(p.head*Math.PI/180)*2, y:neck.y+ty*5.6};
+  var shF=projectedShoulder(hip.x,hip.y,lean,heading,true);
+  var shB=projectedShoulder(hip.x,hip.y,lean,heading,false);
+  var hipF = {x:hip.x+nx*1.8, y:hip.y+ny*.85};
+  var hipB = {x:hip.x-nx*1.8, y:hip.y-ny*.85};
+  var swA = p.sw*Math.PI/180;
+  var dir = {x:Math.sin(swA),y:Math.cos(swA)};
+  var target = st.target;
+  var grip = 4.4;
+  var af, ab;
   if (p.two){
-    bHand = { x: hilt.x - dir.x * 3.2, y: hilt.y - dir.y * 3.2 };
-    bEl = twoBone(shB, bHand, D.upper, D.fore, face, -1).joint;
-  } else {
-    var ab = armFK(shB, p.shB, p.elB, face);
-    bEl = ab.elbow; bHand = ab.wrist;
-  }
-  var footF = { x: st.footF.x - hip.x, y: st.footF.y - hip.y };
-  var footB = { x: st.footB.x - hip.x, y: st.footB.y - hip.y };
-  var fl = twoBone(hip, footF, D.thigh, D.shin, face, 1);
-  var bl = twoBone(hip, footB, D.thigh, D.shin, face, 1);
-  // Never let a foot pass through the floor plane, whatever the authored hip height.
-  if (hip.y + fl.end.y > GROUND - 0.6) fl.end.y = GROUND - 0.6 - hip.y;
-  if (hip.y + bl.end.y > GROUND - 0.6) bl.end.y = GROUND - 0.6 - hip.y;
-  var sk = {
-    hip: hip, top: top, neck: neck, head: head, shF: shF, shB: shB,
-    elbowF: af.elbow, hand: af.wrist, elbowB: bEl, handB: bHand,
-    kneeF: { x: hip.x + fl.joint.x, y: hip.y + fl.joint.y },
-    footF: { x: hip.x + fl.end.x, y: hip.y + fl.end.y },
-    kneeB: { x: hip.x + bl.joint.x, y: hip.y + bl.joint.y },
-    footB: { x: hip.x + bl.end.x, y: hip.y + bl.end.y },
-    hilt: hilt, tip: tip, dir: dir, pose: p, face: face, swA: swA, speed: st.speed
-  };
-  if (p.spin) rotateSkeleton(sk, hip, p.spin * Math.PI / 180);
-  if (st.turn){
-    var tc = Math.cos(Math.PI * clamp((st.turn - 0.78) / 0.22, 0, 1));
-    var tk = ['top', 'neck', 'head', 'shF', 'shB', 'elbowF', 'hand', 'elbowB', 'handB',
-              'kneeF', 'footF', 'kneeB', 'footB', 'hilt', 'tip'];
-    for (var ti = 0; ti < tk.length; ti++){
-      var tq = sk[tk[ti]];
-      tq.x = hip.x + (tq.x - hip.x) * tc;
+    // The wrist target must lie within reach of both shoulders. Project from the
+    // shifted rear shoulder first, then solve both joint chains against the grip.
+    var rearReach = {x:shB.x+dir.x*grip,y:shB.y+dir.y*grip};
+    for (var i = 0; i < 3; i++){
+      var reach = twoBone(rearReach,target,D.upper,D.fore,heading,19,171).end;
+      target = {x:lerp(target.x,reach.x,p.two),y:lerp(target.y,reach.y,p.two)};
+      target = twoBone(shF,target,D.upper,D.fore,-heading,19,171).end;
     }
-    sk.dir.x *= tc;
   }
+  af = twoBone(shF,target,D.upper,D.fore,-heading,19,171);
+  var hand = af.end;
+  var freeHand = st.freeHand;
+  if (st.gate && !p.two && p.lean*face < -20){
+    freeHand = {x:shB.x+face*6.4, y:Math.max(-3,shB.y+17)};
+  }
+  var rearWrist = {x:lerp(freeHand.x,hand.x-dir.x*grip,p.two),
+                   y:lerp(freeHand.y,hand.y-dir.y*grip,p.two)};
+  ab = twoBone(shB,rearWrist,D.upper,D.fore,heading,19,171);
+  var fl = twoBone(hipF,st.footF,D.thigh,D.shin,heading,24,174);
+  var bl = twoBone(hipB,st.footB,D.thigh,D.shin,heading,24,174);
+  var hilt = {x:hand.x+dir.x*2.1,y:hand.y+dir.y*2.1};
+  var tip = {x:hilt.x+dir.x*p.len,y:hilt.y+dir.y*p.len};
+  var sk = { hip:hip,top:top,neck:neck,head:head,shF:shF,shB:shB,
+    elbowF:af.joint,hand:hand,elbowB:ab.joint,handB:ab.end,hipF:hipF,hipB:hipB,
+    kneeF:fl.joint,footF:fl.end,kneeB:bl.joint,footB:bl.end,
+    hilt:hilt,tip:tip,dir:dir,pose:p,face:face,heading:heading,swA:swA,speed:st.speed };
+  if (p.spin) rotateSkeleton(sk,hip,p.spin*Math.PI/180);
   return sk;
 }
 
@@ -954,132 +1166,121 @@ function limbDraw(a, b, c, wa, wb, col){
   disc(Cc[0], Cc[1], Math.max(1, th(wb) * 0.5), col);
 }
 
-function drawScarf(sk, pal, t, seed, vx){
-  var face = sk.face;
-  var n = 7, prev = { x: sk.neck.x - face * 1.2, y: sk.neck.y + 0.5 };
-  var w0 = Math.max(1, th(3.6));
-  var pull = clamp(Math.abs(vx) * 0.016, 0, 5);
-  for (var i = 1; i <= n; i++){
-    var sway = Math.sin(t * 4.6 + i * 0.78 + seed) * (1.0 + i * 0.62);
-    var stretch = 3.4 + pull * 0.75;
-    var px2 = sk.neck.x - face * (i * stretch) + (i === n ? face * 1.2 : 0);
-    var py2 = sk.neck.y + i * 0.55 + sway * 0.85 - Math.min(4, pull * 1.1);
-    var cur = { x: px2, y: py2 };
-    var a = SP(prev), b = SP(cur);
-    var w = Math.max(1, Math.round(w0 * (1 - (i - 1) / (n + 1.5))));
-    quad(a[0], a[1], b[0], b[1], w, i >= n - 1 ? pal.glow : (i > 3 ? pal.scarf : pal.dark));
-    prev = cur;
+function drawScarf(sk, pal, t, seed){
+  var anchor = sk.neck, f = sk.heading;
+  for (var tail = 1; tail >= 0; tail--){
+    var edge = [], lower = [];
+    for (var i = 0; i <= 8; i++){
+      var u = i/8;
+      var wind = Math.sin(t*5.2-u*4.8+seed+tail*.95);
+      var drag = clamp(sk.speed/65,-1,1);
+      var x = anchor.x - f*u*(tail ? 18:27) - drag*u*5;
+      var y = anchor.y + u*(tail ? 6:0) + u*wind*(tail ? 5:3.6);
+      var w = (1.4+Math.sin(u*Math.PI)*1.1)*(1-u*.65);
+      edge.push(SP({x:x,y:y-w}));
+      lower.unshift(SP({x:x,y:y+w}));
+    }
+    poly(edge.concat(lower), tail ? pal.dark : pal.scarf);
+    if (!tail) line(edge[1][0],edge[1][1],edge[2][0],edge[2][1],pal.glow,1);
   }
-  var k = SP({ x: sk.neck.x, y: sk.neck.y });
-  disc(k[0], k[1], Math.max(1, th(2.6)), pal.scarf);
+  var k = SP(anchor);
+  disc(k[0],k[1],th(2.6),pal.scarf);
 }
 
-function drawHead(sk, col, colD){
-  var c = SP(sk.head), r = Math.max(2, Math.round(3.9 * cam.z));
-  var x = c[0], y = c[1], j;
-  var nk = SP(sk.neck);
-  line(nk[0], nk[1], x, y + r, colD, Math.max(1, th(1.7)));
-  hline(y - r, x - r + 1, x + r - 1, col);
-  for (j = -r + 1; j <= r - 1; j++) hline(y + j, x - r, x + r, col);
-  hline(y + r, x - r + 1, x + r - 1, col);
-  vline(x - Math.round(sk.face) * r, y - r + 2, y + r - 2, colD);
-  px(x + sk.face * (r - 1), y - r + 1, colD);
+function drawHead(sk, col, shade){
+  var c = SP(sk.head), r = th(D.head), x = c[0], y = c[1];
+  var n = SP(sk.neck);
+  quad(n[0],n[1],x,y,th(4.8),shade);
+  disc(x,y,r,col);
+  poly([[x-r,y+r*.21],[x-r*.50,y+r*.65],[x+r*.52,y+r*.72],
+        [x+r*.70,y+r*.49],[x+r*.42,y+r*.88],[x-r*.28,y+r]],shade);
 }
 
-function drawWeapon(sk, pal, style){
-  var p = sk.pose;
-  var h = SP(sk.hilt), tp = SP(sk.tip);
+function bladeWidth(p){
   var mode = p.mode;
-  var wpx = Math.max(1, th(swordWidth(mode)));
-  var col = style.flat || (mode === 'energy' ? C.white : C.bone);
-  var edge = style.flat || (mode === 'energy' ? pal.glow : C.boneD);
-  var dxs = tp[0] - h[0], dys = tp[1] - h[1];
-  var sl = Math.hypot(dxs, dys) || 1;
-  var nx = -dys / sl * wpx * 0.5, ny = dxs / sl * wpx * 0.5;
-  var g0 = SP({ x: sk.hilt.x - sk.dir.x * 4.5, y: sk.hilt.y - sk.dir.y * 4.5 });
-  quad(g0[0], g0[1], h[0], h[1], Math.max(1, th(2.0)), style.flat || C.limbD2);
-  if (!style.flat){
-    var gw = mode === 'giant' ? 9 : (mode === 'cleaver' ? 7 : 3.6);
-    var gx = Math.max(1, Math.round(gw * cam.z * 0.5));
-    line(h[0] - nx / wpx * gx * 2, h[1] - ny / wpx * gx * 2,
-         h[0] + nx / wpx * gx * 2, h[1] + ny / wpx * gx * 2,
-         C.limbD, Math.max(1, Math.round(1.6 * cam.z)));
-    disc(g0[0], g0[1], Math.max(1, Math.round(1.1 * cam.z)), C.limbD);
-  }
-  var taper = (mode === 'katana' || mode === 'dual' || mode === 'energy') ? 0.9 : 0.82;
-  var mid = SP({ x: sk.hilt.x + sk.dir.x * p.len * taper, y: sk.hilt.y + sk.dir.y * p.len * taper });
-  quad(h[0], h[1], mid[0], mid[1], wpx, col);
-  poly([[mid[0] + nx, mid[1] + ny], [mid[0] - nx, mid[1] - ny], [tp[0], tp[1]]], col);
-  if (!style.flat){
-    line(h[0] - nx, h[1] - ny, mid[0] - nx, mid[1] - ny, C.limbD, 1);
-    if (wpx >= 4 && (mode === 'giant' || mode === 'cleaver' || mode === 'great')){
-      var steps = Math.round(p.len * 0.5);
-      for (var i = 2; i < steps; i++){
-        var u = i / steps;
-        var lx = sk.hilt.x + sk.dir.x * p.len * u, ly = sk.hilt.y + sk.dir.y * p.len * u;
-        var side = (i % 3 === 0) ? 1 : -1;
-        var perp2 = { x: -sk.dir.y, y: sk.dir.x };
-        var s1 = SP({ x: lx + perp2.x * wpx * 0.2 * side, y: ly + perp2.y * wpx * 0.2 * side });
-        var s2 = SP({ x: lx + perp2.x * wpx * 0.48 * side, y: ly + perp2.y * wpx * 0.48 * side });
-        line(s1[0], s1[1], s2[0], s2[1], edge, 1);
-      }
-    }
-    if (mode === 'energy'){
-      var e0 = SP({ x: sk.hilt.x + sk.dir.x * p.len * 0.25, y: sk.hilt.y + sk.dir.y * p.len * 0.25 });
-      line(e0[0], e0[1], tp[0], tp[1], pal.glow, Math.max(1, th(1.1)));
-    }
+  if (mode === 'katana' || mode === 'dual') return 2.4;
+  if (mode === 'energy') return 4;
+  if (mode === 'cleaver') return 11;
+  return 5.8 + clamp((p.len-34)/28,0,1)*10;
+}
+
+function bladePoint(sk, along, across){
+  var h=sk.hilt,d=sk.dir;
+  return {x:h.x+d.x*along-d.y*across,y:h.y+d.y*along+d.x*across};
+}
+
+function bladeOutline(sk){
+  var p=sk.pose,w=bladeWidth(p),thick=w/2, shoulder=p.len*(w>5?.83:.93);
+  return [[.6,-thick*.81],[shoulder,-thick],[p.len,0],[shoulder,thick],[.6,thick*.81]]
+    .map(function(pt){return bladePoint(sk,pt[0],pt[1]);});
+}
+
+function drawWeapon(sk, style){
+  var p=sk.pose,w=bladeWidth(p),thick=w/2,shoulder=p.len*(w>5?.83:.93);
+  var guard=Math.max(3.1,w*.67);
+  function at(a,b){return SP(bladePoint(sk,a,b));}
+  poly([at(-8,-1.45),at(-8,1.45),at(.1,1.45),at(.1,-1.45)],C.limbD2);
+  poly([at(-1.3,-guard),at(1.1,-guard),at(1.1,guard),at(-1.3,guard)],C.limbD);
+  var end=at(p.len,0);
+  poly(bladeOutline(sk).map(SP),style.flat || C.white);
+  if (w > 5){
+    poly([at(1.8,-thick*.61),at(shoulder,-thick*.69),at(p.len*.965,0),
+          at(shoulder,thick*.46),at(1.8,thick*.53)], C.st3);
+    poly([at(2,thick*.16),at(p.len*.64,thick*.12),at(p.len*.77,-thick*.42),
+          at(p.len*.92,-thick*.34),at(p.len*.966,0),at(shoulder,thick*.62),
+          at(2,thick*.66)], C.limbD2);
+    poly([at(3,thick*.54),at(shoulder,thick*.58),end,at(shoulder,thick*.82),
+          at(3,thick*.74)], C.boneD);
   }
 }
 
-function swordWidth(mode){
-  if (mode === 'giant') return 9;
-  if (mode === 'cleaver') return 6.5;
-  if (mode === 'katana') return 1.9;
-  if (mode === 'dual') return 1.7;
-  if (mode === 'energy') return 2.6;
-  return 3.4;
+function drawBoot(ankle, knee, face, color){
+  var a = SP(ankle);
+  var toe = SP({x:ankle.x+face*4.3,y:ankle.y+(ankle.y > -3 ? 1.6 : clamp((ankle.x-knee.x)*face*.22,-2,2.4))});
+  quad(a[0]-face*th(1.1), a[1], toe[0], toe[1], th(3), color);
+}
+
+function secondaryBlade(sk){
+  var angle=sk.swA + sk.face*(.73 + Math.sin(sk.swA)*.34);
+  var dir={x:Math.sin(angle),y:Math.cos(angle)};
+  var h={x:sk.handB.x+dir.x*2.1,y:sk.handB.y+dir.y*2.1};
+  var p={mode:'dual',len:sk.pose.len*.86};
+  return {dir:dir,hilt:h,tip:{x:h.x+dir.x*p.len,y:h.y+dir.y*p.len},pose:p};
 }
 
 function drawFighter(sk, pal, style){
-  style = style || {};
-  var t = style.t || 0;
-  var body = style.flat || C.bone;
-  var bodyD = style.flat || C.boneD;
-  var back = style.flat || C.limbD2;
-  var back2 = style.flat || C.limbD;
-  if (!style.flat) drawScarf(sk, pal, t, style.seed || 0, sk.speed || 0);
-  limbDraw(sk.shB, sk.elbowB, sk.handB, 2.0, 1.7, back);
-  limbDraw(sk.hip, sk.kneeB, sk.footB, 2.6, 2.1, back2);
-  var H = SP(sk.hip), T = SP(sk.top);
-  var shf = SP(sk.shF), shb = SP(sk.shB);
-  quad(H[0], H[1], T[0], T[1], Math.max(2, th(6.2)), body);
-  disc(shf[0], shf[1], Math.max(1, th(2.1)), body);
-  disc(shb[0], shb[1], Math.max(1, th(2.1)), back2);
-  disc(H[0], H[1], Math.max(1, th(2.4)), body);
-  var nx = -(T[1] - H[1]), ny = (T[0] - H[0]);
-  var nl = Math.hypot(nx, ny) || 1;
-  nx = nx / nl * th(2.2); ny = ny / nl * th(2.2);
-  line(H[0] - nx, H[1] - ny, T[0] - nx, T[1] - ny, bodyD, Math.max(1, th(1.2)));
-  limbDraw(sk.hip, sk.kneeF, sk.footF, 3.0, 2.3, body);
-  if (!style.flat){
-    var b0 = SP({ x: sk.hip.x - sk.face * 2.4, y: sk.hip.y });
-    var b1 = SP({ x: sk.hip.x + sk.face * 2.4, y: sk.hip.y - 0.6 });
-    quad(b0[0], b0[1], b1[0], b1[1], Math.max(1, th(2.6)), pal.scarf);
-  }
-  drawHead(sk, body, bodyD);
-  limbDraw(sk.shF, sk.elbowF, sk.hand, 2.2, 1.8, body);
-  drawWeapon(sk, pal, style);
-  if (!style.flat){
-    var hn = SP(sk.hand);
-    disc(hn[0], hn[1], Math.max(1, th(1.5)), C.bone);
-  }
+  var body = style.flat || C.bone, rim = style.flat || C.boneD;
+  var back = style.flat || C.limbD;
+  if (!style.flat) drawScarf(sk,pal,style.t,style.seed);
+  limbDraw(sk.shB,sk.elbowB,sk.handB,3.5,2.9,back);
+  limbDraw(sk.hipB,sk.kneeB,sk.footB,4.5,3.5,back);
+  drawBoot(sk.footB,sk.kneeB,sk.heading,back);
+  if(sk.pose.mode==='dual') drawWeapon(secondaryBlade(sk),style);
+  var dx = sk.top.x-sk.hip.x, dy = sk.top.y-sk.hip.y;
+  var ox = -dy/D.torso, oy = dx/D.torso;
+  function cross(p, offset){ return SP({x:p.x+ox*offset,y:p.y+oy*offset}); }
+  var waist = {x:lerp(sk.hip.x,sk.top.x,.3),y:lerp(sk.hip.y,sk.top.y,.3)};
+  poly([cross(sk.hip,-3.5),cross(waist,-3),cross(sk.top,-4.9),
+        cross(sk.top,4.9),cross(waist,3),cross(sk.hip,3.5)],body);
+  poly([cross(sk.hip,-3.5),cross(waist,-3),cross(sk.top,-4.9),
+        cross(sk.top,-3.6),cross(waist,-1.9),cross(sk.hip,-2.2)],rim);
+  limbDraw(sk.hipF,sk.kneeF,sk.footF,4.8,3.7,body);
+  drawBoot(sk.footF,sk.kneeF,sk.heading,body);
+  var w0 = cross(waist,-3.8), w1 = cross(waist,3.8);
+  quad(w0[0],w0[1],w1[0],w1[1],th(2.7),pal.scarf);
+  drawHead(sk,body,rim);
+  limbDraw(sk.shF,sk.elbowF,sk.hand,3.8,3.1,body);
+  drawWeapon(sk,style);
+  var hn = SP(sk.hand), hb = SP(sk.handB);
+  disc(hn[0],hn[1],th(1.6),body);
+  if(sk.pose.two) disc(hb[0],hb[1],th(1.35),rim);
 }
 
-function drawShadow(sk, scale){
+function drawShadow(sk){
   var gy = SY(GROUND);
   var x = SX(sk.hip.x);
   var h = clamp((gy - SY(sk.hip.y)) / 60, 0.2, 1.3);
-  var r = Math.round(9 * cam.z * h * (scale || 1));
+  var r = Math.round(9 * cam.z * h);
   for (var j = 0; j < 3; j++){
     hline(gy + 1 + j, x - r + j, x + r - j, j === 0 ? C.crater2 : C.crater);
   }
@@ -1095,7 +1296,9 @@ function panOf(x){ return clamp(x / 95, -1, 1); }
 function buildEvents(){
   var raw = [];
   function E(type, t, x, y, ex){
-    var e = { type: type, t: Math.round(t * 1000) / 1000, x: x, y: y === undefined ? 0 : y };
+    var frame=presentationFrame(t);
+    if (frame>=FRAMES) return;
+    var e={type:type, t:charTime(frame/FPS), time:frame/FPS, frame:frame, x:x, y:y===undefined ? 0 : y};
     if (ex) for (var k in ex) e[k] = ex[k];
     raw.push(e);
     return e;
@@ -1103,8 +1306,16 @@ function buildEvents(){
   function auto(tr, heavy){
     for (var i = 0; i < tr.length; i++){
       var n = tr[i], prev = tr[i - 1], nm = n.name;
-      if (/^(walkA|walkB|sprintA|sprintB)$/.test(nm) && n.t > 1.9){
-        E(heavy ? 'stepH' : 'step', n.t, n.x, 0, { heavy: heavy });
+      var next=tr[i+1];
+      if (next && n.ground && next.ground && !n.explicit && !next.explicit &&
+          Math.abs(next.x-n.x)>=6 && (/^(walk|sprint)/.test(nm)||/^(walk|sprint)/.test(next.name))){
+        var stride=/^sprint/.test(nm) ? 18 : 13;
+        var steps=Math.max(2,Math.ceil(Math.abs(next.x-n.x)/stride/2)*2);
+        for(var j=1;j<=steps;j++){
+          var u=j/steps,t=lerp(n.t,next.t,u),feet=feetAt(n,next,u);
+          var index=(j-1)%2^(nm.endsWith('B')?1:0);
+          E(heavy ? 'stepH' : 'step',t,feet[index].x,0,{heavy:heavy});
+        }
       } else if (nm === 'jumpUp'){
         E('jump', n.t, n.x, 0, { heavy: heavy });
       } else if (nm === 'land'){
@@ -1118,85 +1329,83 @@ function buildEvents(){
       }
     }
   }
-  auto(TR_BLUE, true);
-  auto(TR_RED, false);
+  function gateCues(offset,mirror){
+    function g(type,t,x,y,ex){ E(type,t+offset,mirror ? -x-39 : x,y,ex); }
+    g('draw',.29,-28,-29); g('cloth',.80,-37,-32);
+    g('charge',.93,-38,-35,{dur:.95,deep:true});
+    g('transform',1.23,-42,-43); g('strain',1.93,-45,-30);
+    g('windup',2.47,-42,-34,{deep:true}); g('slashGiant',2.77,-24,-27);
+    g('stepH',3.10,-16,0); g('dash',2.86,34,-12); g('slide',3.23,65,0);
+    g('impact',3.30,47.95,0,{cr:19,big:true,mag:1.55,shake:2.7,blade:'blue'});
+    g('rubble',3.42,47.95,0,{dur:1.1}); g('draw',4.49,56,-23);
+  }
+  if (QUALITY_CUT){
+    gateCues(0,false);
+    E('wind',0,0,0);
+  } else {
+    gateCues(GATE_START,true);
+    auto(TR_BLUE, true);
+    auto(TR_RED, false);
 
-  E('scrape', 3.60, -138, 0, {});
-  E('windup', 8.62, -8, 0, {});
-  E('clash', 9.00, 0, -28, { mag: 1.0, shake: 1.6 });
-  E('parry', 11.10, -3, -30, { mag: 0.5 });
-  E('slashH', 13.00, -2, -24, { mag: 0.8 });
-  E('slashL', 14.55, -20, -26, { mag: 0.5 });
-  E('clash', 15.05, -8, -28, { mag: 0.9, shake: 1.2 });
-  E('windup', 16.20, 2, 0, { deep: true });
-  E('impact', 17.35, -30, 0, { cr: 8, mag: 0.8, shake: 1.4 });
-  E('scrape', 18.05, -2, 0, {});
-  E('clash', 19.58, -14, -34, { mag: 0.7 });
-  E('land', 20.02, -2, 0, { heavy: true });
-  E('charge', 21.00, -6, 0, { dur: 1.6 });
-  E('transform', 22.00, -6, 0, { stage: 1, len: 74 });
-  E('transform', 22.90, -8, 0, { stage: 2, len: 76 });
-  E('strain', 24.00, -8, 0, {});
-  E('charge', 25.20, -8, 0, { dur: 0.9, deep: true });
-  E('slashGiant', 26.20, -6, 0, { mag: 1.0 });
-  E('dash', 27.10, -60, 0, {});
-  E('impact', 28.02, -70, 0, { cr: 19, mag: 1.4, shake: 3.2, big: true });
-  E('shock', 29.05, -70, 0, { r: 58 });
-  E('slide', 29.20, -90, 0, {});
-  E('jump', 32.00, -56, 0, {});
-  E('clash', 33.20, -16, -40, { mag: 1.1, shake: 2.0 });
-  E('land', 34.02, -22, 0, {});
-  E('transform', 34.20, -2, 0, { stage: 3, len: 38 });
-  E('chime', 35.00, -26, 0, {});
-  E('chime', 35.20, -26, 0, {});
-  E('slashL', 35.95, -22, -30, { mag: 0.6 });
-  E('clash', 36.42, -6, -28, { mag: 0.8 });
-  E('clash', 36.78, -4, -24, { mag: 0.7 });
-  E('slashM', 38.05, 0, -26, { mag: 0.8 });
-  E('flip', 38.60, -6, -30, {});
-  E('land', 39.25, 18, 0, {});
-  E('hum', 40.05, 6, 0, { dur: 4.0 });
-  E('rumble', 41.60, 0, 0, { dur: 2.4 });
-  E('meteorFall', 42.40, 14, 0, { dur: 1.2 });
-  E('dash', 43.10, 40, 0, {});
-  E('impact', 43.60, 14, 0, { cr: 13, mag: 1.1, shake: 2.6 });
-  E('jump', 44.00, 36, 0, {});
-  E('land', 44.45, 30, 0, {});
-  E('meteorFall', 45.00, 32, 0, { dur: 0.8 });
-  E('impact', 45.80, 32, 0, { cr: 11, mag: 1.0, shake: 2.2 });
-  E('crack', 46.00, 44, 0, { pillar: true });
-  E('rubble', 46.05, 44, 0, { dur: 1.0 });
-  E('clash', 47.65, 34, -30, { mag: 1.0, shake: 1.4 });
-  E('meteorFall', 48.00, 44, 0, { dur: 2.0, huge: true });
-  E('jump', 49.05, 50, 0, {});
-  E('ultSlash', 50.02, 44, -60, { mag: 1.6, shake: 2.4 });
-  E('crack', 50.10, 44, -58, { huge: true });
-  E('rubble', 50.35, 44, 0, { dur: 1.4 });
-  E('land', 51.08, 52, 0, {});
-  E('transform', 52.05, 32, 0, { stage: 4, len: 40 });
-  E('slashM', 53.10, 34, -20, { mag: 0.9 });
-  E('impact', 53.22, 30, 0, { cr: 12, mag: 1.1, shake: 2.4 });
-  E('dash', 53.55, 66, 0, {});
-  E('slashL', 54.20, 48, -26, { mag: 0.7 });
-  E('flip', 54.60, 54, -24, {});
-  E('transform', 55.05, 58, 0, { stage: 5, len: 58 });
-  E('clash', 56.05, 40, -30, { mag: 1.1, shake: 1.8 });
-  E('grind', 57.10, 38, -26, { dur: 0.9 });
-  E('shock', 58.00, 36, 0, { r: 40, mag: 1.0, shake: 2.6 });
-  E('charge', 60.05, 14, 0, { dur: 2.0, deep: true });
-  E('hum', 61.10, 50, 0, { dur: 1.4, high: true });
-  E('slashGiant', 64.00, 4, 0, { mag: 1.2 });
-  E('slide', 64.20, 26, 0, {});
-  E('impact', 65.00, 56, 0, { cr: 16, mag: 1.3, shake: 3.0, big: true });
-  E('shock', 65.40, 56, 0, { r: 48 });
-  E('jump', 66.40, 16, 0, {});
-  E('clash', 67.05, 14, -40, { mag: 1.5, shake: 2.8 });
-  E('shock', 69.00, 14, 0, { r: 120, mag: 1.8, shake: 3.6, flash: true });
-  E('rubble', 69.05, 8, 0, { dur: 1.6 });
-  E('land', 71.02, 4, 0, { heavy: true });
-  E('cloth', 72.05, 16, 0, {});
-  E('endTone', 71.60, 10, 0, { dur: 2.6 });
-  E('wind', 0, 0, 0, { dur: 74 });
+    E('scrape', 3.60, -138, 0, {});
+    E('windup', 8.62, -8, 0, {});
+    E('slashH', 13.00, -2, -24, { mag: 0.8 });
+    E('slashL', 14.55, -20, -26, { mag: 0.5 });
+    E('windup', 16.20, 2, 0, { deep: true });
+    E('impact', 17+11/FPS, -30, 0, { cr: 8, mag: 0.8, shake: 1.4, blade:'blue' });
+    E('scrape', 18.05, -2, 0, {});
+    E('land', 20.02, -2, 0, { heavy: true });
+    E('charge', 21.00, -6, 0, { dur: 1.6 });
+    E('jump', 32.00, -56, 0, {});
+    E('land', 34.02, -22, 0, {});
+    E('transform', 34.20, -2, 0, { stage: 3, len: 38 });
+    E('chime', 35.00, -26, 0, {});
+    E('chime', 35.20, -26, 0, {});
+    E('slashL', 35.95, -22, -30, { mag: 0.6 });
+    E('slashM', 38.05, 0, -26, { mag: 0.8 });
+    E('flip', 38.60, -6, -30, {});
+    E('land', 39.25, 18, 0, {});
+    E('hum', 40.05, 6, 0, { dur: 4.0 });
+    E('rumble', 41.60, 0, 0, { dur: 2.4 });
+    E('meteorFall', 42.40, 14, 0, { dur: 1.2 });
+    E('dash', 43.10, 40, 0, {});
+    E('impact', 43.60, 14, 0, { cr: 13, mag: 1.1, shake: 2.6 });
+    E('jump', 44.00, 36, 0, {});
+    E('land', 44.45, 30, 0, {});
+    E('meteorFall', 45.00, 32, 0, { dur: 0.8 });
+    E('impact', 45.80, 32, 0, { cr: 11, mag: 1.0, shake: 2.2 });
+    E('crack', 46.00, 44, 0, { pillar: true });
+    E('rubble', 46.05, 44, 0, { dur: 1.0 });
+    E('meteorFall', 48.00, 44, 0, { dur: 2.0, huge: true });
+    E('jump', 49.05, 50, 0, {});
+    E('ultSlash', 50+1/FPS, 44, -60, { mag: 1.6, shake: 2.4 });
+    E('crack', 50.10, 44, -58, { huge: true });
+    E('rubble', 50.35, 44, 0, { dur: 1.4 });
+    E('land', 51.08, 52, 0, {});
+    E('transform', 52.05, 32, 0, { stage: 4, len: 40 });
+    E('slashM', 53.10, 34, -20, { mag: 0.9 });
+    E('impact', 53+7/FPS, 30, 0, { cr: 12, mag: 1.1, shake: 2.4, blade:'blue' });
+    E('dash', 53.55, 66, 0, {});
+    E('slashL', 54.20, 48, -26, { mag: 0.7 });
+    E('flip', 54.60, 54, -24, {});
+    E('transform', 55.05, 58, 0, { stage: 5, len: 58 });
+
+    E('shock', 58.00, 36, 0, { r: 40, mag: 1.0, shake: 2.6 });
+    E('charge', 60.05, 14, 0, { dur: 2.0, deep: true });
+    E('hum', 61.10, 50, 0, { dur: 1.4, high: true });
+    E('slashGiant', 64.00, 4, 0, { mag: 1.2 });
+    E('slide', 64.20, 26, 0, {});
+    E('impact', 65.00, 56, 0, { cr: 16, mag: 1.3, shake: 3.0, big: true, blade:'blue' });
+    E('shock', 65.40, 56, 0, { r: 48 });
+    E('jump', 66.40, 16, 0, {});
+    E('shock', 69.00, 22, 0, { r: 120, mag: 1.8, shake: 3.6, flash: true });
+    E('rubble', 69.05, 8, 0, { dur: 1.6 });
+    E('land', 71.02, 4, 0, { heavy: true });
+    E('cloth', 72.05, 16, 0, {});
+    E('endTone', 71.60, 10, 0, { dur: 2.6 });
+    for (var c of CONTACTS) E(c[5],c[0],c[1],c[2],{mag:c[6],shake:c[6]>.9 ? c[6]*1.15 : 0});
+    E('wind', 0, 0, 0, { dur: 74 });
+  }
 
   raw.sort(function(a, b){ return a.t - b.t || (a.type < b.type ? -1 : 1); });
   EVENTS = [];
@@ -1207,31 +1416,34 @@ function buildEvents(){
     e.seed = hash32(e.id, 1337);
     EVENTS.push(e);
   }
-  CRATERS = [];
-  for (i = 0; i < EVENTS.length; i++) if (EVENTS[i].cr) CRATERS.push(EVENTS[i]);
-
-  METEORS = [
-    { t0: 42.40, t1: 43.60, x: 14, size: 6, y1: -10, impact: true },
-    { t0: 45.00, t1: 45.80, x: 32, size: 5, y1: -10, impact: true },
-    { t0: 48.00, t1: 50.02, x: 44, size: 13, y1: -58, split: true }
-  ];
-
-  CLASHES = [];
-  for (i = 0; i < EVENTS.length; i++){
-    var ev = EVENTS[i];
-    if (ev.type !== 'clash' && ev.type !== 'parry' && ev.type !== 'ultSlash') continue;
-    var bs = buildSkeleton(sampleTrack(TR_BLUE, ev.t));
-    var rs = buildSkeleton(sampleTrack(TR_RED, ev.t));
-    var a0 = bs.hilt, a1 = bs.tip, b0 = rs.hilt, b1 = rs.tip;
-    var cp = closestPoints(a0, a1, b0, b1);
-    var useBlades = cp.d < 46;
-    CLASHES.push({
-      id: ev.id, t: ev.t, type: ev.type,
-      x: useBlades ? cp.x : ev.x, y: useBlades ? cp.y : ev.y,
-      bx: bs.hilt.x, by: bs.hilt.y, btx: bs.tip.x, bty: bs.tip.y,
-      rx: rs.hilt.x, ry: rs.hilt.y, rtx: rs.tip.x, rty: rs.tip.y,
-      mag: ev.mag || 1, d: cp.d
-    });
+  CRATERS=[];
+  CLASHES=[];
+  for (var ev of EVENTS){
+    if (ev.cr){
+      if (ev.blade) {
+        var floorBlade=frameFighters(ev.frame).blue;
+        ev.x=floorBlade.tip.x;
+        ev.y=floorBlade.tip.y;
+        ev.pan=panOf(ev.x);
+      }
+      CRATERS.push(ev);
+    }
+    if (ev.type==='ultSlash'){
+      var cutter=frameFighters(ev.frame).red;
+      var meteor={x:ev.x,y:ev.y};
+      var split=closestPoints(meteor,meteor,cutter.hilt,cutter.tip);
+      CLASHES.push({id:ev.id,t:ev.t,time:ev.time,frame:ev.frame,type:ev.type,
+        x:ev.x,y:ev.y,mag:ev.mag,d:split.d,allowance:13});
+      continue;
+    }
+    if (!/^(clash|parry|ultClash)$/.test(ev.type)) continue;
+    var pair=frameFighters(ev.frame);
+    var cp=closestPoints(bladePoint(pair.blue,.6,0),pair.blue.tip,
+                         bladePoint(pair.red,.6,0),pair.red.tip);
+    ev.x=cp.x; ev.y=cp.y; ev.pan=panOf(cp.x);
+    var allowance=.25*Math.min(bladeWidth(pair.blue.pose),bladeWidth(pair.red.pose));
+    CLASHES.push({id:ev.id,t:ev.t,time:ev.time,frame:ev.frame,type:ev.type,
+      x:cp.x,y:cp.y,mag:ev.mag,d:cp.d,allowance:allowance});
   }
 }
 
@@ -1243,7 +1455,9 @@ function closestPoints(a0, a1, b0, b1){
   var e = d2x * d2x + d2y * d2y;
   var f = d2x * rx + d2y * ry;
   var s, t;
-  if (a <= 1e-6 && e <= 1e-6) return { x: (a0.x + b0.x) / 2, y: (a0.y + b0.y) / 2, d: 0 };
+  if (a<=1e-6 && e<=1e-6){
+    return {x:(a0.x+b0.x)/2,y:(a0.y+b0.y)/2,d:Math.hypot(a0.x-b0.x,a0.y-b0.y)};
+  }
   if (a <= 1e-6){ s = 0; t = clamp(f / e, 0, 1); }
   else {
     var c = d1x * rx + d1y * ry;
@@ -1298,18 +1512,51 @@ function cameraAt(t){
   return { x: lerp(a[1], b[1], u), y: lerp(a[2], b[2], u), z: lerp(a[3], b[3], u) };
 }
 
-function updateCamera(t){
-  var c = cameraAt(t);
+function gateCamera(t){
+  var wide = smooth(clamp((t-.86)/.58,0,1));
+  var sweep = smooth(clamp((t-2.56)/.65,0,1));
+  var settle = smooth(clamp((t-3.5)/1.44,0,1));
+  var zoom = lerp(lerp(2.22,1.50,wide),1.84,sweep)+settle*.21;
+  return {x:lerp(lerp(-7,-22,wide),23,sweep)-settle*3, y:-H*.324/zoom, z:zoom};
+}
+
+function filmCamera(t){
+  var k=cameraAt(t);
+  function windowWeight(start,end){
+    return smooth(clamp((t-start)/.54,0,1))*smooth(clamp((end-t)/.54,0,1));
+  }
+  var airborne=Math.max(windowWeight(12.40,13.96)*.84,windowWeight(16.63,18.03)*.73,
+                        windowWeight(18.86,20.31)*.60,windowWeight(31.55,34.36),windowWeight(38,39.78),
+                        windowWeight(48,51.6),windowWeight(66.10,68.27));
+  var wide=Math.max(windowWeight(40,47),windowWeight(59.08,66.32));
+  var a=sampleTrack(TR_BLUE,t), b=sampleTrack(TR_RED,t);
+  var mid=(a.x+b.x)/2, span=Math.abs(a.x-b.x);
+  var limit=lerp(lerp(2.20,1.59,wide),1.26,airborne);
+  var z=Math.min(limit,298/Math.max(106,span+57));
+  var y=-H*lerp(.323,.413,airborne)/z;
+  var finale=windowWeight(68.52,70.02);
+  var c={x:mid*.93+k.x*.07,y:y+finale*3.8,z:z+finale*.13};
+  var gateT=t-GATE_START;
+  var u=smooth(clamp((gateT+.60)/.60,0,1))*smooth(clamp((5.68-gateT)/.70,0,1));
+  if (u>0){
+    var g=gateCamera(gateT);
+    c.x=lerp(c.x,-g.x-39,u); c.y=lerp(c.y,g.y,u); c.z=lerp(c.z,g.z,u);
+  }
+  return c;
+}
+
+function updateCamera(t,time){
+  var c = QUALITY_CUT ? gateCamera(t) : filmCamera(t);
   cam.x = c.x; cam.y = c.y; cam.z = c.z;
   var sx = 0, sy = 0;
   for (var i = 0; i < EVENTS.length; i++){
     var e = EVENTS[i];
-    if (!e.shake || e.t > t) continue;
-    var age = t - e.t;
+    if (!e.shake || e.time > time) continue;
+    var age = time-e.time;
     if (age > 0.8) continue;
-    var amp = e.shake * Math.exp(-age * 7.5);
-    sx += Math.sin(t * 91 + i * 2.3) * amp;
-    sy += Math.cos(t * 77 + i * 1.7) * amp;
+    var amp = e.shake * Math.exp(-age * 9.5);
+    sx += Math.sin(time * 91 + i * 2.3) * amp;
+    sy += Math.cos(time * 77 + i * 1.7) * amp;
   }
   cam.sx = Math.round(sx); cam.sy = Math.round(sy);
 }
@@ -1318,52 +1565,48 @@ function updateCamera(t){
    15. EFFECTS — craters, debris, dust, sparks, shockwaves, meteors
    ========================================================================= */
 function drawCrater(e, t){
-  var gy = SY(GROUND);
-  var r = Math.max(3, Math.round(e.cr * cam.z));
-  var cx = SX(e.x);
-  var d = Math.max(2, Math.round(r * 0.5));
-  for (var j = 0; j <= d; j++){
-    var w = Math.round(r * Math.sqrt(Math.max(0, 1 - (j / d) * (j / d))));
-    hline(gy + 2 + j, cx - w, cx + w, j < 1 ? C.crater2 : C.crater);
-  }
-  for (j = 0; j < 3; j++){
-    hline(gy + 1 - j, cx - r - 2 + j, cx - Math.round(r * 0.45), C.st0);
-    hline(gy + 1 - j, cx + Math.round(r * 0.45), cx + r + 2 - j, C.st0);
-  }
-  var r2 = rngFrom(hash32(e.id, 21));
-  for (j = 0; j < 3; j++){
-    var ang = (r2() - 0.5) * 2.2;
-    var len = r * (0.9 + r2() * 0.9);
-    var x2 = cx + Math.cos(ang) * len, y2 = gy + 3 + Math.sin(ang * 0.4) * 3;
-    line(cx, gy + 3, x2, y2, C.crack, 1);
+  var gy = SY(GROUND), r = Math.max(3,e.cr*cam.z), x = SX(e.x);
+  var age = t-e.t, spread = smooth(clamp(age/.24,0,1));
+  var rim = [[x-r,gy],[x-r*.70,gy-3],[x-r*.49,gy+2],[x-r*.36,gy-4],
+             [x+r*.25,gy-2],[x+r*.58,gy+2],[x+r*.71,gy-3],[x+r,gy+1]];
+  poly(rim.concat([[x+r*.72,gy+r*.32],[x+r*.21,gy+r*.38],
+                   [x-r*.02,gy+r*.50],[x-r*.56,gy+r*.28]]),C.crater);
+  poly([[x-r,gy],[x-r*.70,gy-3],[x-r*.49,gy+2],[x-r*.68,gy+4]],C.st0);
+  poly([[x+r*.58,gy+2],[x+r*.71,gy-3],[x+r,gy+1],[x+r*.82,gy+5]],C.st1);
+  var rr = rngFrom(hash32(e.id,21));
+  for (var j = 0; j < 8; j++){
+    var a = Math.PI*(.08+j*.117), lastX=x, lastY=gy+2;
+    var len = r*(1.15+rr()*.72)*spread;
+    for(var k=1;k<=4;k++){
+      var u=k/4, nextX=x+Math.cos(a)*len*u+(rr()-.5)*r*.28;
+      var nextY=gy+2+Math.sin(a)*len*u*.64+(rr()-.5)*r*.12;
+      line(lastX,lastY,nextX,nextY,C.crack,Math.max(1,Math.round(cam.z*(1.6-u))));
+      lastX=nextX; lastY=nextY;
+    }
   }
 }
 
 function drawDebris(t){
-  var gy = SY(GROUND);
   for (var i = 0; i < CRATERS.length; i++){
-    var e = CRATERS[i];
-    if (e.t > t) continue;
-    var r = rngFrom(hash32(e.id, 55));
-    var n = 6 + (e.big ? 4 : 0);
-    for (var j = 0; j < n; j++){
-      var ang = -Math.PI * (0.15 + r() * 0.7);
-      var sp = 40 + r() * 90 * (e.big ? 1.5 : 1);
-      var vx = Math.cos(ang) * sp * (r() < 0.5 ? -1 : 1);
-      var vy = Math.sin(ang) * sp;
-      var age = t - e.t;
-      var flight = 0.7 + r() * 0.25;
-      var x, y;
-      if (age < flight){
-        x = e.x + vx * age;
-        y = vy * age + 210 * age * age;
-        if (y > -0.5) y = -0.5;
-      } else {
-        x = e.x + vx * flight * 0.55;
-        y = -0.5 - r() * 1.5;
+    var e = CRATERS[i], age = t-e.t;
+    if (age < 0) continue;
+    var r = rngFrom(hash32(e.id,55)), count = e.big ? 15 : 8;
+    for (var j = 0; j < count; j++){
+      var lift = 28+r()*(e.big ? 145 : 76), launch = (r()-.5)*e.cr*.9;
+      var drift = (r()-.5)*(e.big ? 160 : 108);
+      var flight = lift/140, dt = Math.min(age,flight);
+      var x = SX(e.x+launch+drift*dt), y = SY(-lift*dt+140*dt*dt);
+      var w = (0.8+r()*r()*(e.big?8.8:5.4))*cam.z;
+      var spin = r()*3 + dt*drift*.06, ax = Math.cos(spin)*w, ay = Math.sin(spin)*w;
+      var bx = -ay*.65, by = ax*.65;
+      poly([[x-ax,y-ay],[x+bx,y+by],[x+ax,y+ay],[x-bx,y-by]],C.st2);
+      poly([[x-ax,y-ay],[x-bx,y-by],[x+ax,y+ay],[x+bx*.20,y+by*.2]],
+           age < flight ? C.st0 : C.st1);
+      if (age < .13 && j%3 === 0){
+        var u = 1-age/.14;
+        poly([[x,y],[x-ax*u-bx*.45,y-ay*u-by*.45],
+              [SX(e.x+launch*.25),SY(GROUND)-1],[x+bx*.5,y+by*.5]],C.boneD);
       }
-      var szp = Math.max(1, Math.round((1 + r() * 1.6) * cam.z));
-      rect(SX(x), SY(y) - szp, szp, szp, j % 3 === 0 ? C.st0 : C.st2);
     }
   }
 }
@@ -1382,7 +1625,15 @@ function drawDust(t){
       var ox = Math.round((j - 1.5) * r * 0.7);
       var rr = Math.max(2, Math.round(r * (0.5 + (j % 2) * 0.3) * cam.z));
       var hh = Math.max(2, Math.round(rr * 0.55));
-      dither(cx + ox - rr, gy - hh, rr * 2, hh, j % 2 ? C.dust1 : C.dust2, lvl);
+      var shade=j%2 ? C.dust1 : C.dust2;
+      for(var dy=1;dy<=hh;dy++){
+        var half=Math.round(rr*Math.sqrt(1-(dy/hh)*(dy/hh)));
+        var y=gy-dy, left=Math.max(0,cx+ox-half),right=Math.min(W-1,cx+ox+half);
+        if(y<0 || y>=H) continue;
+        for(var x=left;x<=right;x++){
+          if(BAYER[(y&3)*4+(x&3)]<lvl) px(x,y,shade);
+        }
+      }
     }
   }
 }
@@ -1390,10 +1641,10 @@ function drawDust(t){
 function drawSparks(t){
   for (var i = 0; i < CLASHES.length; i++){
     var c = CLASHES[i];
-    var age = t - c.t;
+    var age = t - c.time;
     if (age < 0 || age > 0.62) continue;
     var r = rngFrom(hash32(c.id, 303));
-    var n = Math.round(10 + c.mag * 10);
+    var n = Math.round(7 + c.mag * 7);
     var cx = SX(c.x), cy = SY(c.y);
     var fade = Math.min(1, age / 0.62);
     for (var j = 0; j < n; j++){
@@ -1406,14 +1657,19 @@ function drawSparks(t){
       var col = fade > 0.65 ? C.st0 : (j % 3 === 0 ? C.hot : C.spark);
       rect(SX(px2), SY(py2), s, s, col);
     }
-    if (age < 0.1){
-      disc(cx, cy, (2 + c.mag * 3) * cam.z * (1 - age * 8), C.spark);
+    if (age < .095){
+      var ray=th((3+c.mag*3)*(1-age*9));
+      var core=th(1.0);
+      poly([[cx-ray,cy-ray*.62],[cx,cy-core],[cx+ray*.55,cy-ray],
+            [cx+core,cy],[cx+ray,cy+ray*.54],[cx,cy+core],
+            [cx-ray*.43,cy+ray],[cx-core,cy]],C.spark);
+      hline(cy,cx-core,cx+core,C.white);
     }
   }
   for (i = 0; i < EVENTS.length; i++){
     var e = EVENTS[i];
     if (e.type !== 'impact') continue;
-    var a2 = t - e.t;
+    var a2 = t - e.time;
     if (a2 < 0 || a2 > 0.5) continue;
     var rr = rngFrom(hash32(e.id, 707));
     for (var q = 0; q < 8; q++){
@@ -1453,136 +1709,136 @@ function drawShock(t){
   }
 }
 
+function drawMeteorShower(t){
+  for(var i=0;i<31;i++){
+    var rnd=rngFrom(hash32(i,124)), start=40.4+i*.30+rnd()*.30;
+    var age=t-start, duration=.4+rnd()*.36;
+    if(age<0 || age>duration) continue;
+    var speed=59+rnd()*80, x=-170+rnd()*360-speed*.58*age;
+    var y=-104+rnd()*47+speed*age;
+    var end=SP({x:x,y:y}), back=SP({x:x+11,y:y-19});
+    line(back[0],back[1],end[0],end[1],i%3===0 ? C.st1 : C.cloudC, i%5===0 ? 2 : 1);
+    px(end[0],end[1],i%3===0 ? C.boneD : C.st1);
+  }
+}
+
+function stoneShard(x,y,w,flip){
+  var f=flip ? -1 : 1;
+  poly([[x-w*.83,y+w*.12],[x-w*.48,y-w*.83],[x+w*.32,y-w*.96],[x+w*.83,y-w*.39],
+        [x+w*.88,y+w*.30],[x+w*.18,y+w*.74],[x-w*.53,y+w*.67]],C.st1);
+  poly([[x-w*.48,y-w*.83],[x+w*.32,y-w*.96],[x+f*w*.16,y-w*.48],
+        [x+f*w*.48,y+w*.05],[x-w*.72,y+w*.19]],C.boneD);
+  poly([[x-w*.20,y-w*.18],[x+w*.23,y-w*.43],[x+w*.74,y-w*.19],
+        [x+w*.56,y+w*.44],[x+w*.08,y+w*.58],[x-w*.53,y+w*.54]],C.st3);
+}
+
 function drawMeteors(t){
-  for (var i = 0; i < METEORS.length; i++){
-    var m = METEORS[i];
-    if (t < m.t0 - 0.2) continue;
-    var gy = SY(GROUND);
-    var cx = SX(m.x);
-    var span = m.t1 - m.t0;
-    var p = clamp((t - m.t0) / span, 0, 1);
-    if (!m.split && t > m.t1 + 0.4) continue;
-    if (m.split && t > m.t1 + 0.7) continue;
-    var y1 = m.y1 === undefined ? -10 : m.y1;
-    var hx = SX(m.x + 44 * (1 - p)), hy = SY(-152 + (152 + y1) * Math.pow(p, 1.7));
-    var size = Math.max(2, Math.round(m.size * cam.z));
-    if (t < m.t1){
-      var sh = Math.round((6 + m.size * 2.4) * p * cam.z);
-      for (var j = 0; j < 2; j++) hline(gy + 1 + j, cx - sh + j, cx + sh - j, C.crater);
-      var rng = rngFrom(hash32(i, 12));
-      for (var k = 1; k <= 5; k++){
-        var kp = p - k * 0.05;
-        if (kp < 0) break;
-        var tx = SX(m.x + 44 * (1 - kp)), ty = SY(-152 + (152 + y1) * Math.pow(kp, 1.7));
-        var ts = Math.max(1, Math.round(size * (1 - k * 0.14)));
-        disc(tx, ty, ts, k < 2 ? C.st1 : (k < 4 ? C.st2 : C.st3));
-      }
-      disc(hx, hy, size, C.st1);
-      disc(hx - 1, hy - 1, Math.max(1, size - 2), C.st2);
-      var g = rngFrom(hash32(i, 88));
-      for (k = 0; k < 7; k++){
-        var ax = hx + Math.round((g() - 0.5) * size * 2.2);
-        var ay = hy + Math.round((g() - 0.5) * size * 2.2);
-        px(ax, ay, g() < 0.5 ? C.st0 : C.st3);
-      }
-    } else if (m.split){
-      var q = (t - m.t1) / 0.7;
-      var off = Math.round(q * 34 * cam.z);
-      disc(hx - off, hy - Math.round(q * 12), Math.max(1, size * (1 - q * 0.5)), C.st2);
-      disc(hx + off, hy + Math.round(q * 8), Math.max(1, size * (1 - q * 0.5)), C.st2);
+  for (var m of METEORS){
+    if(t<m.t0 || t>m.t1+(m.split ? .87 : 0)) continue;
+    var p=clamp((t-m.t0)/(m.t1-m.t0),0,1);
+    var x=m.x+54*(1-p), y=-149+(149+m.y1)*Math.pow(p,1.65);
+    var cx=SX(x),cy=SY(y),size=m.size*cam.z;
+    if(t<m.t1){
+      var streak=SP({x:x+24,y:y-39});
+      poly([[cx-size*.63,cy],[streak[0],streak[1]],[cx+size*.82,cy-size*.27]],C.st2);
+      poly([[cx-size*.38,cy],[streak[0]-5,streak[1]+12],[cx+size*.42,cy-size*.38]],C.st0);
+      stoneShard(cx,cy,size,false);
+    } else if(m.split){
+      var q=t-m.t1;
+      stoneShard(SX(x-43*q),SY(y-19*q+70*q*q),size*(1-q*.7)*.62,true);
+      stoneShard(SX(x+40*q),SY(y+10*q+52*q*q),size*(1-q*.7)*.57,false);
     }
   }
 }
 
 function drawPillar(t){
-  if (t >= 46.0){
-    var sx = SX(44), gy = SY(GROUND);
-    var w = Math.max(3, Math.round(7 * cam.z));
-    var h = Math.round(16 * cam.z);
-    rect(sx - w, gy - h, w * 2, h, C.st1);
-    poly([[sx - w, gy - h], [sx - w * 0.3, gy - h + 4], [sx + w, gy - h + 1],
-          [sx + w, gy], [sx - w, gy]], C.st2);
-    for (var j = 0; j < 5; j++){
-      var rr = rngFrom(hash32(j, 404));
-      var rx = 44 + (rr() - 0.5) * 14, rw = 1 + Math.round(rr() * 2);
-      rect(SX(rx), gy - rw, Math.max(1, Math.round(rw * cam.z)), Math.max(1, Math.round(rw * cam.z)), C.st1);
-    }
-  } else {
-    return;
+  if(t<40 || t>52) return;
+  var x=SX(44),y=SY(0),w=th(7),h=th(35);
+  var age=t-46, broken=age>=0;
+  var top=broken ? y-h*.42 : y-h;
+  poly([[x-w,top+3],[x-w*.48,top],[x+w*.79,top+2],[x+w,y],[x-w,y]],C.st2);
+  poly([[x-w,top+3],[x-w*.48,top],[x-w*.42,y],[x-w,y]],C.st0);
+  if(!broken){
+    rect(x-w-2,top-2,w*2+4,th(3),C.st1);
+    line(x+w*.71,y-h*.44,x-w*.18,y-h*.35,C.crack,1);
+  } else if(age<.82){
+    var cx=SX(44+31*age),cy=SY(-31-54*age+100*age*age);
+    stoneShard(cx,cy,th(9)*(1-age*.46),true);
   }
 }
-
 function drawAllCraters(t){
   for (var i = 0; i < CRATERS.length; i++) if (CRATERS[i].t <= t) drawCrater(CRATERS[i], t);
 }
 
-function bladeTrail(tr, ct, pal, sk){
-  var prev = buildSkeleton(sampleTrack(tr, ct - 0.05));
-  var d = Math.abs(((sk.swA - prev.swA + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-  if (d < 0.22) return;
-  for (var i = 1; i <= 4; i++){
-    var tt = ct - i * 0.028;
-    if (tt < 0.4) break;
-    var psk = buildSkeleton(sampleTrack(tr, tt));
-    var a = SP(psk.hilt), b = SP(psk.tip);
-    quad(a[0], a[1], b[0], b[1], Math.max(1, th(i < 2 ? 3.0 : 2.0)),
-         i < 2 ? pal.dark : C.st2);
+// The smear is the swept ribbon of the actual weapon, assembled from previous
+// subframe poses. Its width grows with swing speed and vanishes on a hold.
+function bladeTrail(tr, ct, sk){
+  var prev = buildSkeleton(sampleTrack(tr,ct-1/FPS));
+  var speed = Math.hypot(sk.tip.x-prev.tip.x,sk.tip.y-prev.tip.y);
+  if (speed < 4.5 || ct < .05) return;
+  var steps = sk.pose.len > 45 ? 8 : 5;
+  var last = sk;
+  for (var i = 1; i <= steps; i++){
+    var prior = buildSkeleton(sampleTrack(tr,ct-i*.011));
+    var u = i/steps, inner = .70+u*.28 - Math.min(.28,speed*.015);
+    function inside(b){
+      return SP({x:lerp(b.hilt.x,b.tip.x,inner),y:lerp(b.hilt.y,b.tip.y,inner)});
+    }
+    poly([SP(last.tip),SP(prior.tip),inside(prior),inside(last)],
+         i < steps*.47 ? C.white : i < steps*.77 ? C.limbD : C.st2);
+    last = prior;
   }
 }
 
-function dashGhosts(tr, ct, pal){
-  var st = sampleTrack(tr, ct);
-  if (Math.abs(st.speed) < 95) return;
-  for (var i = 1; i <= 2; i++){
-    var sk = buildSkeleton(sampleTrack(tr, ct - i * 0.05));
-    drawFighter(sk, pal, { flat: i === 1 ? pal.dark : C.st3, t: ct, seed: 2 });
-  }
-}
+
 
 function overlay(t){
-  if (t < 1.2) dither(0, 0, W, H, C.voidc, Math.round(14 * (1 - t / 1.2)));
+  if (t < .58) dither(0, 0, W, H, C.voidc, Math.round(15 * (1 - t / .58)));
   if (t > 73.15){
     var u = clamp((t - 73.15) / 1.05, 0, 1);
     dither(0, 0, W, H, C.voidc, Math.round(15 * smooth(u)));
   }
-  if (t > 68.94 && t < 69.18){
-    var lv = Math.round(5 * Math.max(0, 1 - (t - 68.94) / 0.24));
-    if (lv > 0) dither(0, 0, W, H, C.white, lv);
-  }
+
 }
 
 /* =========================================================================
    16. FRAME RENDERER — pure function of the frame index
    ========================================================================= */
+function frameFighters(frame){
+  var time=frame/FPS,t=charTime(time);
+  return {time:time,t:t,
+    blue:buildSkeleton(sampleTrack(QUALITY_CUT ? GATE_B : TR_BLUE,t)),
+    red:buildSkeleton(sampleTrack(QUALITY_CUT ? GATE_R : TR_RED,t))};
+}
+
 function drawFrame(frame){
-  var t = frame / FPS;
-  var ct = charTime(t);
-  updateCamera(ct);
+  var sample=frameFighters(frame), t=sample.time, ct=sample.t;
+  updateCamera(ct,t);
   drawSky();
   drawMoon(ct);
   drawClouds(ct);
   drawRuins();
+  if (!QUALITY_CUT) drawMeteorShower(ct);
   drawFloor(t);
-  drawPillar(ct);
+  if (!QUALITY_CUT) drawPillar(ct);
   drawAllCraters(ct);
   drawShock(ct);
 
-  var bst = sampleTrack(TR_BLUE, ct), rst = sampleTrack(TR_RED, ct);
-  var bs = buildSkeleton(bst), rs = buildSkeleton(rst);
+  var blueTrack = QUALITY_CUT ? GATE_B : TR_BLUE;
+  var redTrack = QUALITY_CUT ? GATE_R : TR_RED;
+  var bs=sample.blue, rs=sample.red;
 
-  drawShadow(bs, 1); drawShadow(rs, 1);
-  bladeTrail(TR_BLUE, ct, PAL_BLUE, bs);
-  bladeTrail(TR_RED, ct, PAL_RED, rs);
-  dashGhosts(TR_BLUE, ct, PAL_BLUE);
-  dashGhosts(TR_RED, ct, PAL_RED);
+  drawShadow(bs); drawShadow(rs);
+  bladeTrail(blueTrack, ct, bs);
+  bladeTrail(redTrack, ct, rs);
   drawFighter(bs, PAL_BLUE, { t: ct, seed: 1.7 });
   drawFighter(rs, PAL_RED, { t: ct, seed: 4.2 });
 
-  drawMeteors(ct);
+  if (!QUALITY_CUT) drawMeteors(ct);
   drawDebris(ct);
   drawDust(ct);
-  drawSparks(ct);
-  overlay(t);
+  drawSparks(t);
+  if (!QUALITY_CUT) overlay(t);
   ctx.putImageData(image, 0, 0);
 }
 
@@ -1608,7 +1864,7 @@ function emit(ev, dur, gain, seed, gen, panOv){
   var p = clamp(panOv === undefined ? (ev.pan || 0) : panOv, -1, 1);
   var ang = (p + 1) * 0.7853981634;
   var gl = Math.cos(ang), gr = Math.sin(ang);
-  var st = { a: 0, b: 0, c: 0 };
+  var st = { a: 0, b: 0, c: 0, d: 0 };
   for (var i = 0; i < n; i++){
     var tt = i / SR;
     var att = tt < 0.002 ? tt / 0.002 : 1;
@@ -1656,10 +1912,11 @@ function clang(ev, gain, base){
 function cueFor(ev){
   var r = rngFrom(hash32(ev.id, 991));
   var v = function(a, b){ return a + (b - a) * r(); };
+  ev=Object.assign({},ev,{t:ev.time});
   switch (ev.type){
     case 'step': case 'stepH':
       emit(ev, 0.14, ev.type === 'stepH' ? 0.30 : 0.20, 3, function(tt, rnd, st){
-        var base = ev.type === 'stepH' ? 58 : 76;
+        var base = (ev.type === 'stepH' ? 58 : 76) + ev.seed%19;
         var body = Math.sin(tt * 6.283185307 * (base + 44 * Math.exp(-tt * 34))) * Math.exp(-tt * 40);
         var grit = lp(st, 'a', noise(rnd), ev.type === 'stepH' ? 640 : 1500) * Math.exp(-tt * 46);
         return body * 0.75 + grit * 0.55;
@@ -1789,9 +2046,16 @@ function cueFor(ev){
       emit(ev, ev.big ? 2.1 : 1.2, ev.big ? 0.42 : 0.32, 53, function(tt, rnd, st){
         var u = Math.exp(-tt * 2.6);
         var sub = Math.sin(tt * 6.283185307 * (60 - 26 * Math.min(1, tt * 1.6))) * u;
-        var body = lp(st, 'a', noise(rnd), 190 + 600 * Math.exp(-tt * 7)) * Math.exp(-tt * 4.4);
+        var n=noise(rnd);
+        var body=lp(st,'a',n,190+600*Math.exp(-tt*7))*Math.exp(-tt*4.4);
+        var layer=0;
+        if(ev.big){
+          var ring=2*Math.PI*(43*tt+15*(1-Math.exp(-tt*6))/6);
+          layer=Math.sin(ring)*Math.exp(-tt*5)*.42;
+          layer+=(lp(st,'c',n,3000)-lp(st,'d',n,850))*Math.exp(-tt*19)*.56;
+        }
         var crack = lp(st, 'b', noise(rnd), 5200) * Math.exp(-tt * 70) * 0.6;
-        return sub * 0.85 + body * 0.9 + crack;
+        return sub*.85+body*.9+crack+layer;
       });
       if (ev.big) emit(ev, 0.9, 0.16, 54, metalGen(140, 4.5, 0.8));
       break;
@@ -1866,9 +2130,11 @@ function windBed(){
     la += (nl - la) * k1; ra += (nr - ra) * k1;
     lb += (nl - lb) * k2; rb += (nr - rb) * k2;
     var t = i / SR;
-    var fade = Math.min(1, t / 3.2) * (t > 71.5 ? Math.max(0, (74.6 - t) / 3.1) : 1);
+    var fade = QUALITY_CUT ? Math.min(1, t*4, (5-t)*6) : Math.min(1, t / 3.2) * (t > 71.5 ? Math.max(0, (74.6 - t) / 3.1) : 1);
     var swell = 0.62 + 0.38 * Math.sin(t * 0.37 + 0.5);
-    var amp = 0.085 * fade * swell;
+    var load=QUALITY_CUT ? smooth(clamp((t-2.32)/.51,0,1))*smooth(clamp((3.45-t)/.39,0,1))
+      : smooth(clamp((t-26.96)/.51,0,1))*smooth(clamp((28.32-t)/.4,0,1));
+    var amp=0.085*fade*swell*(1-.61*load);
     L[i] += (la - lb) * amp;
     R[i] += (ra - rb) * amp;
   }
@@ -1932,6 +2198,7 @@ function encodeWav(snd){
 var stage = document.getElementById('stage');
 var ui = document.getElementById('ui');
 var seekEl = document.getElementById('seek');
+seekEl.max = FRAMES - 1;
 var tcEl = document.getElementById('tc');
 var btnPlay = document.getElementById('btnPlay');
 var btnReplay = document.getElementById('btnReplay');
@@ -2143,10 +2410,13 @@ window.addEventListener('keydown', function(e){
 function skOut(sk){
   function r(p){ return { x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100 }; }
   return {
-    hip: r(sk.hip), head: r(sk.head), hand: r(sk.hand), handB: r(sk.handB),
+    hip:r(sk.hip), top:r(sk.top), head:r(sk.head), hand:r(sk.hand), handB:r(sk.handB),
+    shF:r(sk.shF), shB:r(sk.shB), hipF:r(sk.hipF), hipB:r(sk.hipB),
+    elbowF:r(sk.elbowF), elbowB:r(sk.elbowB), two:sk.pose.two, width:bladeWidth(sk.pose),
     hilt: r(sk.hilt), tip: r(sk.tip), footF: r(sk.footF), footB: r(sk.footB),
     kneeF: r(sk.kneeF), kneeB: r(sk.kneeB), mode: sk.pose.mode, len: sk.pose.len,
-    face: sk.face
+    face:sk.face, blade:bladeOutline(sk).map(r),
+    offhandBlade:sk.pose.mode==='dual' ? bladeOutline(secondaryBlade(sk)).map(r) : null
   };
 }
 
@@ -2181,12 +2451,11 @@ window.getFrameHash = function(){
 window.getFrameState = function(i){
   var idx = Math.floor(Number(i));
   if (!isFinite(idx) || idx < 0 || idx >= FRAMES) throw new RangeError('frame out of range: ' + i);
-  var t = idx / FPS, ct = charTime(t);
-  var b = buildSkeleton(sampleTrack(TR_BLUE, ct));
-  var r = buildSkeleton(sampleTrack(TR_RED, ct));
+  var sample=frameFighters(idx), t=sample.time, ct=sample.t;
+  var b=sample.blue, r=sample.red;
   var craters = [];
   for (var k = 0; k < CRATERS.length; k++){
-    if (CRATERS[k].t <= ct) craters.push({ x: CRATERS[k].x, r: CRATERS[k].cr, t: CRATERS[k].t });
+    if (CRATERS[k].t <= ct) craters.push({ x: CRATERS[k].x, r: CRATERS[k].cr, t: CRATERS[k].time });
   }
   return { frame: idx, time: t, charTime: ct, blue: skOut(b), red: skOut(r), craters: craters };
 };
@@ -2202,14 +2471,14 @@ window.getCueManifest = function(){
   var cues = [], i;
   for (i = 0; i < EVENTS.length; i++){
     var e = EVENTS[i];
-    cues.push({ id: e.id, time: e.t, type: e.type,
+    cues.push({ id: e.id, time: e.time, frame:e.frame, type:e.type, blade:e.blade,
       x: Math.round(e.x * 100) / 100, y: Math.round(e.y * 100) / 100 });
   }
   var clashes = [];
   for (i = 0; i < CLASHES.length; i++){
     var c = CLASHES[i];
-    clashes.push({ id: c.id, time: c.t, type: c.type, x: Math.round(c.x * 100) / 100,
-      y: Math.round(c.y * 100) / 100, bladeGap: Math.round(c.d * 100) / 100 });
+    clashes.push({ id: c.id, time: c.time, frame:c.frame, type: c.type, x: Math.round(c.x * 100) / 100,
+      y: Math.round(c.y * 100) / 100, bladeGap: c.d, allowance:c.allowance });
   }
   return { duration: DURATION, fps: FPS, frames: FRAMES, cues: cues, clashes: clashes };
 };

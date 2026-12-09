@@ -29,6 +29,9 @@ existing track.
 6. **Seek-safe playback.** Keep one source node and a start offset; on seek, stop, recreate
    at the new offset. Never restart from 0 on seek, never overlap sources, never create a
    source on every frame. Mute changes gain only — export uses the full mix.
+   Use presentation-frame times for cue onsets, including footsteps and hitstop. Layer
+   a short stone transient and a low swept resonance on heavy floor impacts, and leave
+   space for them by pulling down the ambient bed during the windup.
 7. **Offline export.** `renderAudioWav()` returns a 16-bit PCM stereo WAV (44-byte header) of
    the same buffer, needing no audio device. The UI mute state must not affect it.
 8. **Support the action.** Wind bed fades in at 0 s, dips before big swings, ends before 75 s

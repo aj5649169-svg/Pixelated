@@ -108,7 +108,7 @@ jobs:
         run: npm run test:audio
 
   export-preview:
-    name: export diagnostic (6 s)
+    name: five-second quality gate
     runs-on: ubuntu-24.04
     needs: [static]
     timeout-minutes: 25
@@ -122,13 +122,13 @@ jobs:
       - run: npm ci
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Preview MP4 with trimmed audio
-        run: npm run render -- --preview --out artifacts/preview.mp4
+      - name: Render reviewed combat cut with audio
+        run: npm run render -- --quality-gate --out artifacts/quality-gate.mp4
       - uses: actions/upload-artifact@v4
         with:
-          name: preview-mp4
-          path: artifacts/preview.mp4
-          retention-days: 7
+          name: pixel-duel-quality-gate
+          path: artifacts/quality-gate.mp4
+          retention-days: 30
 
   export-full:
     name: full film export (75 s)
@@ -145,13 +145,31 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Render 1920x1080 MP4 with 48 kHz audio
-        run: npm run render -- --out artifacts/pixel_duel.mp4 --keep-wav
+        run: npm run render -- --out artifacts/pixel-duel-overhaul.mp4 --keep-wav
+      - name: Compare the original export with the overhaul
+        run: |
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
+          compare() {
+            ffmpeg -y -loglevel error -filter_complex_threads 1 \
+              -ss "$1" -i artifacts/pixel_duel.mp4 -ss "$2" -i artifacts/pixel-duel-overhaul.mp4 \
+              -filter_complex '[0:v]scale=640:360:flags=neighbor[a];[1:v]scale=640:360:flags=neighbor[b];[a][b]hstack' \
+              -frames:v 1 "$RUNNER_TEMP/$3.png"
+          }
+          compare 9.000 9.000 opening
+          compare 28.120 28.166 greatsword
+          compare 69.420 69.600 finale
+          ffmpeg -y -loglevel error -i "$RUNNER_TEMP/opening.png" -i "$RUNNER_TEMP/greatsword.png" \
+            -i "$RUNNER_TEMP/finale.png" -filter_complex 'vstack=inputs=3' -frames:v 1 artifacts/before-after.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pixel-duel-before-after
+          path: artifacts/before-after.png
+          retention-days: 30
       - uses: actions/upload-artifact@v4
         with:
           name: pixel-duel-film
           path: |
-            artifacts/pixel_duel.mp4
+            artifacts/pixel-duel-overhaul.mp4
             artifacts/soundtrack.wav
-            artifacts/contact-sheet.png
             pixel_duel.html
-          retention-days: 14
+          retention-days: 30

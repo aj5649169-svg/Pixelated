@@ -12,7 +12,8 @@ all audio are generated in code. It works offline, with no network, no CDN and n
 ## Play it
 
 **Desktop:** open `pixel_duel.html` in Chrome, Edge or Firefox. Press **▶ PLAY** (sound
-starts only after that tap, because browsers block autoplay).
+starts only after that tap, because browsers block autoplay). Append `#quality-gate` to the
+file URL to play the five-second combat cut with sound.
 
 **Android:** copy the file to the phone and open it in Chrome. If the file viewer shows the
 source instead of running it, serve the folder over loopback and open the link:
@@ -36,7 +37,7 @@ Prerequisites: Node 20+, and enough disk for a ~50–200 MB MP4.
 npm ci
 npx playwright install chromium
 npm run render                          # 1920x1080 MP4 with 48 kHz audio -> pixel_duel.mp4
-npm run render -- --preview             # 6 s diagnostic clip (trimmed audio)
+npm run render -- --quality-gate --out artifacts/quality-gate.mp4  # 5 s combat cut
 npm run render -- --out out/film.mp4    # custom path
 ```
 
@@ -87,5 +88,5 @@ stacks audio sources.
 - Tested in headless Chromium on Linux (desktop, 1280×800, plus emulated 844×390 and
   390×844 viewports). **Not tested on physical Android hardware.**
 - Audio is a synthesized soundtrack; there are no recorded assets by design.
-- The MP4 is generated locally; CI produces a 6 s diagnostic clip on every push and the full
-  film on manual dispatch.
+- GitHub Actions publishes the five-second cut, full film, and a side-by-side comparison.
+  The checked-in `artifacts/pixel_duel.mp4` is the original export used in the comparison.

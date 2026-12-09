@@ -26,8 +26,9 @@ images, not on code.
    run is part of the gate.
 6. **Determinism in-browser.** Hash `getFrameRGBA()` for index `i`, after `i+91`, and again
    for `i`; compare. Also compare against hashes produced in an earlier run.
-7. **Evidence.** Screenshots at each storyboard second plus 3–5 frames around contacts into
-   `artifacts/`. A filmstrip you never looked at is not QA.
+7. **Evidence.** Inspect every frame of the five-second quality cut, then review a
+   storyboard and contact windows from the full export. Record playback and audio
+   listening limits. Keep the preview MP4 and a paired original and revised comparison.
 8. **No false device claims.** Emulated mobile viewports are not a physical Android test;
    write that limitation down.
 

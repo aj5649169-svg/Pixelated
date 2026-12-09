@@ -19,13 +19,12 @@ low-resolution raster, never antialiased vector art shrunk down.
 2. **Integer raster primitives only.** Bresenham lines with thickness by parallel offsets;
    scanline polygon fill on rounded integer vertices; midpoint discs; dithered rects.
    Every write clips against the framebuffer bounds.
-3. **Palette discipline.** A fixed 10–14 entry palette: 9 neutral steps from near-black
-   `#0a0b0d` to bone `#f6f6f2`, plus blue and red accent ramps (3 steps each) used only on
-   the scarves/belts and their energy. No smooth gradients — ramp in discrete steps, or
-   dither with 2×2 / 4×4 Bayer patterns.
-4. **Silhouette first.** At 320×180 a fighter is ~50 px tall: back limbs dark gray, torso
-   and front limbs bone, head a blank blocky shape with a 1 px notch. Verify readability by
-   looking at frames, not by trusting coordinates.
+3. **Palette.** Use monochrome values for moon, scenery, metal and light. Reserve the
+   two saturated ramps for scarves and belts. Use discrete material bands.
+4. **Silhouette first.** Test the same poses at 160×90, 240×135 and 320×180 scaled to
+   equal display size. This film uses 320×180 to retain the hands, blade bevel and heel
+   silhouettes at the wider camera framing. Keep the center predominantly dark and use
+   architectural contrast at the sides. Give the blade room to traverse the attack arc.
 5. **Chunk honesty.** World-to-screen uses one camera transform with integer rounding and
    integer-ish zoom steps; never resample a pre-drawn sprite. Detail must be drawn in
    screen pixels, so close-ups gain real detail rather than blur.

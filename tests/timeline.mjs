@@ -5,7 +5,6 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { root } from './helpers.mjs';
 
-const failures = 0;
 let fails = 0;
 const dir = join(root, 'artifacts', 'frames');
 mkdirSync(dir, { recursive: true });
@@ -40,7 +39,12 @@ if (!ok(JSON.stringify(hashes) === JSON.stringify(repeat), 'shuffled order repro
 // Joint sanity across the whole film
 const joints = await page.evaluate(() => {
   const bad = [];
-  for (let f = 0; f < 2250; f += 7) {
+  const overlap = [];
+  const jumps = [];
+  const grip = [];
+  const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  let previous;
+  for (let f = 0; f < 2250; f++) {
     const s = window.getFrameState(f);
     for (const who of ['blue', 'red']) {
       const w = s[who];
@@ -50,14 +54,24 @@ const joints = await page.evaluate(() => {
         else if (Math.abs(p.x) > 420 || p.y > 90 || p.y < -260) bad.push(`${f} ${who}.${k} out of world bounds (${p.x},${p.y})`);
       }
       if (!isFinite(w.len) || w.len <= 0) bad.push(`${f} ${who} bad blade length`);
+      if (w.two === 1 && Math.abs(distance(w.hand, w.handB) - 4.4) > 0.20) grip.push(f);
+      // A very fast swing may move the tip more than half a normal blade in a
+      // frame. An entire blade length is a discontinuity at this film's timing.
+      if (previous && distance(w.tip, previous[who].tip) > 28) jumps.push([f, who]);
     }
+    if (distance(s.blue.hip, s.red.hip) < 10 || distance(s.blue.head, s.red.head) < 12)
+      overlap.push(f);
+    previous = s;
   }
-  return bad.slice(0, 5);
+  return { bad: bad.slice(0, 5), overlap, jumps, grip };
 });
-if (!ok(joints.length === 0, 'joints finite and inside world bounds' + (joints.length ? ' — ' + joints[0] : ''))) fails++;
+if (!ok(joints.bad.length === 0, 'joints finite and inside world bounds' + (joints.bad.length ? ' — ' + joints.bad[0] : ''))) fails++;
+if (!ok(joints.overlap.length === 0, 'fighter cores stay separated ' + joints.overlap.slice(0, 5).join(','))) fails++;
+if (!ok(joints.jumps.length === 0, 'no large one-frame blade tip jumps ' + joints.jumps.slice(0, 5).join(','))) fails++;
+if (!ok(joints.grip.length === 0, 'both hands keep their grip spacing ' + joints.grip.slice(0, 5).join(','))) fails++;
 
 // Weapon transformation and dodge clearance
-const blueGiant = await page.evaluate(() => window.getFrameState(Math.round(23.5 * 30)).blue.len);
+const blueGiant = await page.evaluate(() => window.getFrameState(Math.round(26.7 * 30)).blue.len);
 if (!ok(blueGiant > 60, `blue greatsword grows past 60 units (${blueGiant.toFixed(1)})`)) fails++;
 const blueFinal = await page.evaluate(() => window.getFrameState(2200).blue.len);
 if (!ok(blueFinal <= 40, 'blue blade returns to normal size by the end')) fails++;
@@ -65,25 +79,56 @@ const redEnergy = await page.evaluate(() => window.getFrameState(Math.round(56.6
 if (!ok(redEnergy.mode === 'energy' && redEnergy.len > 40, 'red fuses a long energy blade')) fails++;
 
 const dodge = await page.evaluate(() => {
-  const s = window.getFrameState(Math.round(28.5 * 30));
-  return { redX: s.red.hip.x, crater: s.craters.map(c => c.x) };
+  const impact = window.getCueManifest().cues.find(c => c.blade && c.time > 27 && c.time < 30);
+  const s = window.getFrameState(impact.frame + 9);
+  const crater = s.craters.find(c => c.t === impact.time);
+  return { redX: s.red.hip.x, craterX: crater.x, bladeY: window.getFrameState(impact.frame).blue.tip.y };
 });
-if (!ok(dodge.crater.length > 0 && Math.abs(dodge.redX - dodge.crater[0]) > 14,
-  `red clears the giant-sword crater (red ${dodge.redX.toFixed(1)}, crater ${dodge.crater[0]})`)) fails++;
+if (!ok(Math.abs(dodge.redX - dodge.craterX) > 14 && Math.abs(dodge.bladeY) < 0.2,
+  `red clears the greatsword crater (red ${dodge.redX.toFixed(1)}, crater ${dodge.craterX.toFixed(1)})`)) fails++;
 
 const manifest = await page.evaluate(() => window.getCueManifest());
 const ids = new Set(manifest.cues.map(c => c.id));
 if (!ok(ids.size === manifest.cues.length, 'cue ids unique')) fails++;
 if (!ok(manifest.cues.every(c => c.time >= 0 && c.time <= 75), 'every cue inside 0..75 s')) fails++;
-// Blade contact is validated where it matters: the crossing point must sit between the
-// fighters (not on a body that dodged) and close to both blades. The meteor split is a
-// strike on an object, not a blade clash, so it is checked separately.
-const bladeClashes = manifest.clashes.filter(c => c.type !== 'ultSlash');
-const badGap = bladeClashes.filter(c => c.bladeGap > 40);
-if (!ok(badGap.length === 0, `blade clashes land within 40 units of both blades (worst ${Math.max(...bladeClashes.map(c => c.bladeGap)).toFixed(1)})`)) fails++;
+// The sparking point must lie inside both rasterized blade silhouettes. These
+// vertices come from the same skeleton and outline function used by drawFrame.
+const contacts = await page.evaluate(() => {
+  const manifest = window.getCueManifest();
+  function inside(p, polygon) {
+    const sides = polygon.map((a, i) => {
+      const b = polygon[(i + 1) % polygon.length];
+      return (b.x-a.x)*(p.y-a.y) - (b.y-a.y)*(p.x-a.x);
+    });
+    return sides.every(v => v >= -0.05) || sides.every(v => v <= 0.05);
+  }
+  const misses = [];
+  let maxGap = 0;
+  for (const c of manifest.clashes.filter(c => c.type !== 'ultSlash')) {
+    maxGap = Math.max(maxGap, c.bladeGap);
+    if (c.bladeGap > c.allowance || c.frame !== Math.round(c.time * manifest.fps))
+      misses.push([c.frame, 'centerline gap', c.bladeGap, c.allowance]);
+    const initial = window.getFrameState(c.frame);
+    for (let frame = c.frame; frame < c.frame + 6; frame++) {
+      const state = window.getFrameState(frame);
+      if (state.charTime !== initial.charTime) break;
+      window.renderFrame(frame);
+      if (!inside(c, state.blue.blade) || !inside(c, state.red.blade))
+        misses.push([frame, 'spark outside the rendered blade outlines']);
+    }
+  }
+  const floorMisses = manifest.cues.filter(c => c.blade).filter(c => {
+    const blade = window.getFrameState(c.frame)[c.blade];
+    return Math.abs(blade.tip.y) > 0.2 || Math.abs(blade.tip.x - c.x) > 0.2;
+  });
+  return { misses, maxGap, floorMisses };
+});
+if (!ok(contacts.misses.length === 0,
+  `sparks lie inside both blades at the exported clash frames (worst centerline gap ${contacts.maxGap.toFixed(3)}) ${contacts.misses[0] ?? ''}`)) fails++;
+if (!ok(contacts.floorMisses.length === 0, 'blade impacts touch the floor on the cue frame')) fails++;
 const split = manifest.clashes.find(c => c.type === 'ultSlash');
-if (!ok(!!split && Math.abs(split.x - 44) < 6 && Math.abs(split.y + 60) < 14,
-  `meteor split registers at the meteor, not on a body (${split ? split.x + ',' + split.y : 'missing'})`)) fails++;
+if (!ok(!!split && Math.abs(split.x - 44) < 6 && Math.abs(split.y + 60) < 14 && split.bladeGap < 0.6,
+  `Red’s blade goes through the meteor (${split?.bladeGap.toFixed(3)} unit gap)`)) fails++;
 const between = await page.evaluate(() => {
   const out = [];
   for (const c of window.getCueManifest().clashes) {
@@ -121,6 +166,49 @@ if (!ok(shotCount === shots.length, `wrote ${shotCount} contact frames`)) fails+
 const meta = await page.evaluate(() => ({ count: window.getFrameCount(), dur: window.getDuration() }));
 const audio = await page.evaluate(() => window.getAudioStats());
 console.log(`  info audio peak ${audio.peak.toFixed(3)} rms ${audio.rms.toFixed(4)} audible ${(audio.audibleRatio * 100).toFixed(1)}%`);
+
+// The independent QA cut is particularly sensitive to a grazing dodge. Check the
+// blade against Red's joint chains with their rendered thickness across the strike.
+await page.goto(page.url() + '#quality-gate');
+await page.reload();
+await page.waitForFunction(() => window.PixelDuel?.ready);
+const gate = await page.evaluate(() => {
+  function pointSegment(p, a, b) {
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const u = Math.max(0, Math.min(1, ((p.x-a.x)*dx + (p.y-a.y)*dy) / (dx*dx + dy*dy || 1)));
+    return Math.hypot(p.x - a.x - u*dx, p.y - a.y - u*dy);
+  }
+  function inside(p, polygon) {
+    const edges = polygon.map((a,i) => {
+      const b = polygon[(i+1)%polygon.length];
+      return (b.x-a.x)*(p.y-a.y) - (b.y-a.y)*(p.x-a.x);
+    });
+    return edges.every(v => v >= 0) || edges.every(v => v <= 0);
+  }
+  const segments = [
+    ['head', 'head', 5.9], ['top', 'hip', 4.9],
+    ['hipF', 'kneeF', 2.4], ['kneeF', 'footF', 2.0], ['hipB', 'kneeB', 2.25], ['kneeB', 'footB', 1.75],
+    ['shF', 'elbowF', 1.9], ['elbowF', 'hand', 1.55], ['shB', 'elbowB', 1.75], ['elbowB', 'handB', 1.45]
+  ];
+  let gap = Infinity;
+  for (let i = 74; i <= 103; i++) {
+    const { blue, red } = window.getFrameState(i);
+    for (const [a, b, radius] of segments) {
+      // The sub-unit sampling interval keeps the clearance measurement finer than
+      // one screen pixel at the widest camera framing.
+      const n = Math.max(1, Math.ceil(Math.hypot(red[b].x-red[a].x, red[b].y-red[a].y)*4));
+      for (let k = 0; k <= n; k++) {
+        const u = k/n;
+        const point = { x: red[a].x*(1-u)+red[b].x*u, y: red[a].y*(1-u)+red[b].y*u };
+        const distance = inside(point, blue.blade) ? 0 :
+          Math.min(...blue.blade.map((p,j) => pointSegment(point, p, blue.blade[(j+1)%blue.blade.length])));
+        gap = Math.min(gap, distance - radius);
+      }
+    }
+  }
+  return { frames: window.getFrameCount(), gap };
+});
+if (!ok(gate.frames === 150 && gate.gap > 0.5, `quality cut cleanly clears Red's silhouette (${gate.gap.toFixed(2)} units at closest point)`)) fails++;
 
 await browser.close();
 if (errors.length) { console.log('  FAIL page errors: ' + errors.join(' | ')); fails++; }

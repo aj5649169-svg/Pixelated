@@ -27,7 +27,9 @@ makes export and visual regression possible.
    No particle integrator with per-frame accumulation.
 6. **Slow motion remaps sampling, not duration.** Local time warp stretches the sampled
    interval; the global 75 s and the frame count never change. Hitstop is a 2–4 frame hold
-   applied only to the affected skeleton clock, not to the master clock.
+   applied to the choreography clock. Map each event onto an integer presentation frame
+   once. Evaluate contact through the renderer’s sampler and schedule the audio and
+   short-lived sparks on presentation time so the hold cannot desynchronize the hit.
 7. **Verification.** Render index `i`, then `i+37`, then `i` again and compare framebuffer
    hashes; render a shuffled order and compare. Any mismatch is a determinism bug, not a
    test flake.
